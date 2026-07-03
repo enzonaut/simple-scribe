@@ -1,0 +1,60 @@
+name: SimpleScribe
+
+options:
+  bundleIdPrefix: com.simplescribe
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  # Domain core — local Swift package. Physically enforces the dependency rule:
+  # it links only Foundation + SwiftData, so it cannot import a rendering engine.
+  SimpleScribeCore:
+    path: SimpleScribeCore
+  # EPUB rendering engine (Phase 1 de-risk spike + Phase 4). Lives ONLY in the app target.
+  Readium:
+    url: https://github.com/readium/swift-toolkit
+    exactVersion: "3.10.0"
+
+targets:
+  SimpleScribe:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: SimpleScribe
+        excludes:
+          - "**/*.sh"
+    dependencies:
+      - package: SimpleScribeCore
+        product: SimpleScribeCore
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
+    info:
+      path: SimpleScribe/Info.plist
+      properties:
+        CFBundleDisplayName: SimpleScribe
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simplescribe.app
+        TARGETED_DEVICE_FAMILY: "1,2"   # universal iPhone + iPad
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
