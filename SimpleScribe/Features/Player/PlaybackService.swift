@@ -64,11 +64,13 @@ final class PlaybackService {
     private var pendingResumeOffset: TimeInterval = 0
     private var timeObserverToken: Any?
     private var currentItemObservation: NSKeyValueObservation?
+    // `@ObservationIgnored` keeps this a plain stored property (the @Observable macro would
+    // otherwise wrap it in accessors, where isolation attributes have no effect).
     // `nonisolated(unsafe)`: only touched from `init` (MainActor) and `deinit` (always
     // nonisolated, even on a MainActor class -- there is no actor to hop to once the
     // instance is being torn down). `NSObjectProtocol` observer tokens are safe to pass to
     // `NotificationCenter.removeObserver` from any context.
-    private nonisolated(unsafe) var notificationTokens: [NSObjectProtocol] = []
+    @ObservationIgnored private nonisolated(unsafe) var notificationTokens: [NSObjectProtocol] = []
 
     init(store: LibraryStore, speedStore: PlaybackSpeedStore = PlaybackSpeedStore()) {
         self.store = store
@@ -184,7 +186,7 @@ final class PlaybackService {
         guard let item = player?.currentItem else { return }
         let upperBound = currentPartDuration > 0 ? currentPartDuration : .greatestFiniteMagnitude
         let clamped = time.clamped(to: 0...upperBound)
-        item.seek(to: CMTime(seconds: clamped, preferredTimescale: 600))
+        item.seek(to: CMTime(seconds: clamped, preferredTimescale: 600), completionHandler: nil)
         currentTime = clamped
         recomputePosition()
         autosaver?.schedule(position)

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SimpleScribeCore
 import SwiftData
 
@@ -21,6 +22,8 @@ struct ImportReport {
 /// happens on `ImportPersistence`, a background `@ModelActor`. No step here ever touches
 /// `@MainActor` state.
 final class BookImporter {
+    private static let log = Logger(subsystem: "com.simplescribe.app", category: "import")
+
     private let persistence: ImportPersistence
 
     init(modelContainer: ModelContainer) {
@@ -37,9 +40,12 @@ final class BookImporter {
             do {
                 imported.append(try await importOne(url))
             } catch let error as ImportError {
+                Self.logDetailedReason(error, for: url)
                 failures.append((url, error))
             } catch {
-                failures.append((url, .ioFailure(reason: error.localizedDescription)))
+                let wrapped = ImportError.ioFailure(reason: error.localizedDescription)
+                Self.logDetailedReason(wrapped, for: url)
+                failures.append((url, wrapped))
             }
         }
         return ImportReport(imported: imported, failures: failures)
@@ -138,5 +144,20 @@ final class BookImporter {
 
     private static func filenameTitle(for url: URL) -> String {
         url.deletingPathExtension().lastPathComponent
+    }
+
+    /// Logs the engine-level diagnostic behind a failure -- `ImportError.description` is
+    /// plain-language for the UI (Nielsen #9) and never includes it, so this is the only
+    /// place the detailed `reason` (a Readium/PDFKit/AVFoundation error, a filesystem
+    /// diagnostic, ...) is preserved, for debugging.
+    private static func logDetailedReason(_ error: ImportError, for url: URL) {
+        let detail: String
+        switch error {
+        case .corruptFile(let reason), .ioFailure(let reason):
+            detail = reason
+        case .unsupportedType, .emptyFile, .drmProtected, .folderHasNoSupportedAudio:
+            detail = error.description
+        }
+        log.error("IMPORT_FAILED file=\(url.lastPathComponent, privacy: .public) reason=\(detail, privacy: .private)")
     }
 }

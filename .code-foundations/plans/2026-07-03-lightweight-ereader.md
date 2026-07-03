@@ -314,3 +314,10 @@ Follow-ups noted by review (non-blocking, fix at VERIFY): BookCoverView placehol
 - [x] Committed
 Commit: 922e9af
 Summary: PDFReaderView (PDFKit) and EPUBReaderView (Readium navigator) registered in BookDestination; loaders classify fileMissing vs unrenderable into ReaderErrorView (no crashes); PositionAutosaver debounces engine-opaque locator writes through LibraryStore.updatePosition(_:for:) and flushes on disappear/background; ReaderPreferences.epubFontSize is global, clamped, UserDefaults-backed, applied live; Readium spike deleted. Note for E2E verify: live relaunch-resume click-through still unproven interactively -- cover it in the final simulator pass.
+
+### Phase 5: Audio player (Gate: Full)
+- [x] BUILD: Discovery + design + implementation complete
+- [x] REVIEW: Verification passed, 3-sample unanimous (independent 155/155 test re-runs)
+- [x] Committed
+Commit: f1088d2
+Summary: PlaybackService (single AVFoundation owner: AVQueuePlayer multi-part, AVAudioSession, Now Playing, remote commands) + helpers (PartListBuilder, ChapterListLoader with single-chapter fallback, PlaybackLocatorCoding part|offset, PlaybackSpeedStore per-book, NowPlayingInfoBuilder); AudioPlayerView registered in BookDestination (seam now takes playback:); background-audio mode in project.yml; positions flush on pause/interruption/route change/tick; second book stops the first; last placeholder deleted -- all three formats route to real screens.

@@ -38,6 +38,8 @@ targets:
       path: SimpleScribe/Info.plist
       properties:
         CFBundleDisplayName: SimpleScribe
+        # Imports copy the file into the container (Books/<hash>/); we never edit in place.
+        LSSupportsOpeningDocumentsInPlace: false
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true

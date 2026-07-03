@@ -58,8 +58,22 @@ struct BookCoverView: View {
     /// A stable pseudo-random color from the title, so a placeholder is always the same
     /// color for the same book across launches (no persisted state needed).
     private var placeholderColor: Color {
-        let hue = Double(abs(book.title.hashValue) % 360) / 360
+        let hue = Double(Self.stableHash(book.title) % 360) / 360
         return Color(hue: hue, saturation: 0.45, brightness: 0.75)
+    }
+
+    /// A deterministic (FNV-1a) hash of `string`, always non-negative. `String.hashValue`
+    /// is seeded randomly per process (Swift's documented hash-collision-attack
+    /// mitigation), so two runs of the app hash the same title to different values --
+    /// this exists specifically so the placeholder color above is actually stable across
+    /// launches, not just within one.
+    static func stableHash(_ string: String) -> Int {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325 // FNV offset basis
+        for scalar in string.unicodeScalars {
+            hash ^= UInt64(scalar.value)
+            hash = hash &* 0x0000_0100_0000_01B3 // FNV prime
+        }
+        return Int(hash & 0x7fff_ffff_ffff_ffff) // mask sign bit so the result is never negative
     }
 }
 
