@@ -85,6 +85,18 @@ public final class LibraryStore {
         try context.save()
     }
 
+    // MARK: - Book deletion
+
+    /// Deletes `book`'s record (and its collection memberships) from the store. Callers
+    /// that also need to remove the book's on-disk files (the `Books/<hash>/...`
+    /// container copy) do so separately -- the Core package deliberately knows nothing
+    /// about that container convention (DW-1.4: no engine/infra knowledge here). See the
+    /// app target's `BookDeleter` for the combined record+files operation (DW-3.6).
+    public func deleteBook(_ book: Book) throws {
+        context.delete(book)
+        try context.save()
+    }
+
     // MARK: - Tag / untag
 
     /// Adds `book` to `collection` if not already a member (idempotent).

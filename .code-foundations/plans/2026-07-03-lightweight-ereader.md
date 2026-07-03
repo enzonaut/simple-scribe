@@ -292,3 +292,10 @@ Phase 5 -- audio:
 Commit: d90d32f
 Summary: Domain core lives in local SPM package SimpleScribeCore (models Book/BookCollection/PositionState, LibraryStore.books(filter:) with include/exclude/search); app target SimpleScribe generated via xcodegen project.yml; Readium 3.10.0 resolved via SPM and proven by a working EPUB spike screen; downstream phases import SimpleScribeCore and register real screens in place of RootView placeholders.
 Follow-up noted by review (non-blocking): silent `try?` save failures in LibraryStore tag/untag paths -- fix when touching LibraryStore next.
+
+### Phase 2: Import pipeline (Gate: Full)
+- [x] BUILD: Discovery + design + implementation complete (one stall mid-verification, resumed successfully)
+- [x] REVIEW: Verification passed, 3-sample majority (samples 1 and 3 PASS with independent 58/58 test runs; majority reached)
+- [x] Committed
+Commit: f165590
+Summary: BookImporter.importFiles -> ImportReport is live behind a FileKindSniffer barricade (magic-byte sniffing, DRM/zero-byte/corrupt rejection with reasons); files land as SHA-256-keyed copies under Books/<hash>/ giving content-based dedupe; folder-of-mp3s becomes one Book with track-ordered parts; both the .fileImporter picker and "Copy to" share-sheet (onOpenURL) paths verified live in the simulator; per-file rollback proven by tests; LibraryStore save paths now throw (Phase 1 follow-up resolved). RootView has a temporary Import menu + failure banner for Phase 3 to replace. Gotcha for UI phases: SwiftUI silently drops a second .fileImporter on the same view chain -- keep it single and mode-driven.

@@ -3,10 +3,10 @@ import Observation
 import os
 import SwiftData
 
-/// The Phase 2 minimum viable UI state: holds the last `ImportReport` so a banner can
-/// show per-file failure reasons (never swallowing them at the UI layer, matching the
-/// importer's own barricade discipline). Phase 3 replaces this with the real library UI;
-/// until then "a plain import button suffices" per the plan's explicit scope note.
+/// Import UI state: holds `isImporting` and the last `ImportReport` so a banner can show
+/// per-file failure reasons (never swallowing them at the UI layer, matching the
+/// importer's own barricade discipline). Introduced in Phase 2 as the minimum viable
+/// surface; Phase 3's `LibraryViewModel` is its permanent consumer (DW-3.5).
 @MainActor
 @Observable
 final class ImportCoordinator {
@@ -19,6 +19,11 @@ final class ImportCoordinator {
 
     init(modelContainer: ModelContainer) {
         importer = BookImporter(modelContainer: modelContainer)
+    }
+
+    /// Dismisses the last report so the Phase 3 result banner can be tapped away.
+    func clearLastReport() {
+        lastReport = nil
     }
 
     func importFiles(_ urls: [URL]) async {
