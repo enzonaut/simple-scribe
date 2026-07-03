@@ -41,8 +41,10 @@ struct LibraryView: View {
 
 #Preview {
     let container = try! LibrarySchema.makeInMemoryContainer()
+    let store = LibraryStore(container: container)
     LibraryView(viewModel: LibraryViewModel(
-        store: LibraryStore(container: container),
-        importCoordinator: ImportCoordinator(modelContainer: container)
+        store: store,
+        importCoordinator: ImportCoordinator(modelContainer: container),
+        playback: PlaybackService(store: store)
     ))
 }

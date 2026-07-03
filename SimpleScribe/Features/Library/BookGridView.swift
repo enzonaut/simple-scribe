@@ -87,7 +87,7 @@ struct BookGridView: View {
             handlePickerResult(result)
         }
         .navigationDestination(for: Book.self) { book in
-            BookDestination.view(for: book, store: viewModel.store)
+            BookDestination.view(for: book, store: viewModel.store, playback: viewModel.playback)
         }
         .alert(
             "Something Went Wrong",

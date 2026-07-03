@@ -15,9 +15,12 @@ import SimpleScribeCore
 @Observable
 final class LibraryViewModel {
     /// Exposed (not `private`) so `BookGridView` can hand it to `BookDestination.view(for:
-    /// store:)` -- reader screens (Phase 4) persist position through the same store/context
-    /// every other book mutation in this app already goes through.
+    /// store:playback:)` -- reader screens (Phase 4) persist position through the same
+    /// store/context every other book mutation in this app already goes through.
     let store: LibraryStore
+    /// Exposed for the same reason as `store`: the audio player screen (Phase 5) needs the
+    /// app's single shared `PlaybackService`, not a copy.
+    let playback: PlaybackService
     private let importCoordinator: ImportCoordinator
 
     private(set) var allBooks: [Book] = []
@@ -44,9 +47,10 @@ final class LibraryViewModel {
     /// filter/search combination matches none of them.
     var isZeroMatch: Bool { !allBooks.isEmpty && filteredBooks.isEmpty }
 
-    init(store: LibraryStore, importCoordinator: ImportCoordinator) {
+    init(store: LibraryStore, importCoordinator: ImportCoordinator, playback: PlaybackService) {
         self.store = store
         self.importCoordinator = importCoordinator
+        self.playback = playback
         refresh()
     }
 

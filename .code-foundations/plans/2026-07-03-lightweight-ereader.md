@@ -307,3 +307,10 @@ Summary: BookImporter.importFiles -> ImportReport is live behind a FileKindSniff
 Commit: d6326ce
 Summary: LibraryView (NavigationSplitView: iPad persistent sidebar + grid, iPhone grid-first) with tri-state collection filter chips (include=blue check, exclude=red nosign, exclusion wins), always-visible ActiveFiltersBar with one-tap clear, .searchable title/author search composing with filters, collection CRUD + multi-membership sheet, confirmed book/collection deletion (BookDeleter removes container files), import behind toolbar with per-file failure banner; navigation seam BookDestination.view(for:) routes on book.format with ReaderPlaceholderView placeholders for Phases 4-5 to replace. Size-class must be read at window level, not inside split-view columns.
 Follow-ups noted by review (non-blocking, fix at VERIFY): BookCoverView placeholder color uses String.hashValue (unstable across launches); ImportStatusBanner leaks raw Readium error internals; LibraryViewModel lacks dedicated unit tests; ImportCoordinator.importFiles has no re-entrancy guard.
+
+### Phase 4: Text readers (Gate: Full)
+- [x] BUILD: Discovery + design + implementation complete
+- [x] REVIEW: Verification passed, 3-sample unanimous (independent 106/106 test re-runs; unit-evidence tier for relaunch flows -- interactive automation unavailable in reviewer sandboxes)
+- [x] Committed
+Commit: 922e9af
+Summary: PDFReaderView (PDFKit) and EPUBReaderView (Readium navigator) registered in BookDestination; loaders classify fileMissing vs unrenderable into ReaderErrorView (no crashes); PositionAutosaver debounces engine-opaque locator writes through LibraryStore.updatePosition(_:for:) and flushes on disappear/background; ReaderPreferences.epubFontSize is global, clamped, UserDefaults-backed, applied live; Readium spike deleted. Note for E2E verify: live relaunch-resume click-through still unproven interactively -- cover it in the final simulator pass.

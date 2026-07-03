@@ -41,6 +41,11 @@ targets:
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: true
+        # Phase 5: lets audiobook playback continue after the app backgrounds and keeps
+        # the process alive to run PlaybackService's periodic position-save tick and
+        # respond to lock screen remote commands (DW-5.4).
+        UIBackgroundModes:
+          - audio
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

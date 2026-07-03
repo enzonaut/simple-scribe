@@ -3,13 +3,17 @@ import SwiftData
 import SimpleScribeCore
 
 /// App entry point. Builds the SwiftData container from the single schema definition in
-/// `SimpleScribeCore` and hands `LibraryStore` + `ImportCoordinator` down to the real
-/// library UI (`RootView` -> `LibraryView`, Phase 3).
+/// `SimpleScribeCore` and hands `LibraryStore` + `ImportCoordinator` + `PlaybackService`
+/// down to the real library UI (`RootView` -> `LibraryView`, Phase 3). `PlaybackService` is
+/// constructed exactly once here, for the same reason `libraryStore`/`importCoordinator`
+/// are: it is the app's single owner of the `AVAudioSession` (Phase 5), not a per-screen
+/// object.
 @main
 struct SimpleScribeApp: App {
     private let container: ModelContainer
     private let libraryStore: LibraryStore
     private let importCoordinator: ImportCoordinator
+    private let playbackService: PlaybackService
 
     init() {
         do {
@@ -20,11 +24,12 @@ struct SimpleScribeApp: App {
         }
         libraryStore = LibraryStore(container: container)
         importCoordinator = ImportCoordinator(modelContainer: container)
+        playbackService = PlaybackService(store: libraryStore)
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(store: libraryStore, importCoordinator: importCoordinator)
+            RootView(store: libraryStore, importCoordinator: importCoordinator, playback: playbackService)
         }
         .modelContainer(container)
     }

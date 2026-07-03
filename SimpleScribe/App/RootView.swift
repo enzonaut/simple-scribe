@@ -9,8 +9,8 @@ import SwiftUI
 struct RootView: View {
     @State private var viewModel: LibraryViewModel
 
-    init(store: LibraryStore, importCoordinator: ImportCoordinator) {
-        _viewModel = State(initialValue: LibraryViewModel(store: store, importCoordinator: importCoordinator))
+    init(store: LibraryStore, importCoordinator: ImportCoordinator, playback: PlaybackService) {
+        _viewModel = State(initialValue: LibraryViewModel(store: store, importCoordinator: importCoordinator, playback: playback))
     }
 
     var body: some View {
@@ -26,8 +26,10 @@ struct RootView: View {
 
 #Preview {
     let container = try! LibrarySchema.makeInMemoryContainer()
+    let store = LibraryStore(container: container)
     RootView(
-        store: LibraryStore(container: container),
-        importCoordinator: ImportCoordinator(modelContainer: container)
+        store: store,
+        importCoordinator: ImportCoordinator(modelContainer: container),
+        playback: PlaybackService(store: store)
     )
 }

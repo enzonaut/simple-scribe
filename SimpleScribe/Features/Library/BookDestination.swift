@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The pure, unit-testable half of the navigation seam the plan pins for this phase:
 /// which kind of destination a book routes to, independent of any view. Phases 4-5 read
-/// this exact mapping when they replace `ReaderPlaceholderView` with the real reader/
+/// this exact mapping when they replace the placeholder destinations with the real reader/
 /// player screens -- the mapping itself never changes.
 enum BookDestinationKind: Equatable {
     case pdf
@@ -11,10 +11,12 @@ enum BookDestinationKind: Equatable {
     case audiobook
 }
 
-/// Navigation seam: `BookDestination.view(for:store:)` routes on `book.format`. Phase 4
-/// swaps the `.pdf`/`.epub` cases for the real reader screens (they need `store` to persist
-/// position -- see `LibraryStore.updatePosition`); `.audiobook` stays a placeholder until
-/// Phase 5. Call sites (`NavigationLink(value: book)` + `.navigationDestination(for:
+/// Navigation seam: `BookDestination.view(for:store:playback:)` routes on `book.format`.
+/// Phase 4 swapped the `.pdf`/`.epub` cases for the real reader screens (they need `store`
+/// to persist position -- see `LibraryStore.updatePosition`); Phase 5 swaps `.audiobook`
+/// for the real player (it additionally needs `playback`, the app's single shared
+/// `PlaybackService` -- see that type's doc comment for why it's one instance, not one per
+/// screen). Call sites (`NavigationLink(value: book)` + `.navigationDestination(for:
 /// Book.self)` in `BookGridView`) never change.
 enum BookDestination {
     static func kind(for book: Book) -> BookDestinationKind {
@@ -26,14 +28,14 @@ enum BookDestination {
     }
 
     @ViewBuilder
-    static func view(for book: Book, store: LibraryStore) -> some View {
+    static func view(for book: Book, store: LibraryStore, playback: PlaybackService) -> some View {
         switch kind(for: book) {
         case .pdf:
             PDFReaderView(book: book, store: store)
         case .epub:
             EPUBReaderView(book: book, store: store)
         case .audiobook:
-            ReaderPlaceholderView(book: book, kind: .audiobook)
+            AudioPlayerView(book: book, playback: playback)
         }
     }
 }
