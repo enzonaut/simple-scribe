@@ -97,6 +97,17 @@ public final class LibraryStore {
         try context.save()
     }
 
+    // MARK: - Position (Phase 4)
+
+    /// Persists `book`'s reading/listening position. Reader screens call this frequently
+    /// (debounced) as the user reads; the position itself stays engine-opaque (DW-1.4) --
+    /// this method carries no PDFKit/Readium/AVFoundation knowledge, only an assignment
+    /// and a save.
+    public func updatePosition(_ position: PositionState, for book: Book) throws {
+        book.position = position
+        try context.save()
+    }
+
     // MARK: - Tag / untag
 
     /// Adds `book` to `collection` if not already a member (idempotent).

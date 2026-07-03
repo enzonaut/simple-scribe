@@ -11,10 +11,11 @@ enum BookDestinationKind: Equatable {
     case audiobook
 }
 
-/// Navigation seam: `BookDestination.view(for:)` routes on `book.format`. Every case
-/// currently renders a placeholder (this phase's explicit OUT-of-scope note); Phases 4-5
-/// swap only the bodies of the `switch`, never the call sites (`NavigationLink(value:
-/// book)` + `.navigationDestination(for: Book.self)` in `BookGridView`).
+/// Navigation seam: `BookDestination.view(for:store:)` routes on `book.format`. Phase 4
+/// swaps the `.pdf`/`.epub` cases for the real reader screens (they need `store` to persist
+/// position -- see `LibraryStore.updatePosition`); `.audiobook` stays a placeholder until
+/// Phase 5. Call sites (`NavigationLink(value: book)` + `.navigationDestination(for:
+/// Book.self)` in `BookGridView`) never change.
 enum BookDestination {
     static func kind(for book: Book) -> BookDestinationKind {
         switch book.format {
@@ -25,12 +26,12 @@ enum BookDestination {
     }
 
     @ViewBuilder
-    static func view(for book: Book) -> some View {
+    static func view(for book: Book, store: LibraryStore) -> some View {
         switch kind(for: book) {
         case .pdf:
-            ReaderPlaceholderView(book: book, kind: .pdf)
+            PDFReaderView(book: book, store: store)
         case .epub:
-            ReaderPlaceholderView(book: book, kind: .epub)
+            EPUBReaderView(book: book, store: store)
         case .audiobook:
             ReaderPlaceholderView(book: book, kind: .audiobook)
         }

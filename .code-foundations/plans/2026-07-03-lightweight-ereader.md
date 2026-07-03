@@ -299,3 +299,11 @@ Follow-up noted by review (non-blocking): silent `try?` save failures in Library
 - [x] Committed
 Commit: f165590
 Summary: BookImporter.importFiles -> ImportReport is live behind a FileKindSniffer barricade (magic-byte sniffing, DRM/zero-byte/corrupt rejection with reasons); files land as SHA-256-keyed copies under Books/<hash>/ giving content-based dedupe; folder-of-mp3s becomes one Book with track-ordered parts; both the .fileImporter picker and "Copy to" share-sheet (onOpenURL) paths verified live in the simulator; per-file rollback proven by tests; LibraryStore save paths now throw (Phase 1 follow-up resolved). RootView has a temporary Import menu + failure banner for Phase 3 to replace. Gotcha for UI phases: SwiftUI silently drops a second .fileImporter on the same view chain -- keep it single and mode-driven.
+
+### Phase 3: Library UI (Gate: Full)
+- [x] BUILD: Discovery + design + implementation complete
+- [x] REVIEW: Verification passed (core 35/35 + app 54/54 re-run; UI flows screenshot-verified on iPhone and iPad by the reviewer)
+- [x] Committed
+Commit: d6326ce
+Summary: LibraryView (NavigationSplitView: iPad persistent sidebar + grid, iPhone grid-first) with tri-state collection filter chips (include=blue check, exclude=red nosign, exclusion wins), always-visible ActiveFiltersBar with one-tap clear, .searchable title/author search composing with filters, collection CRUD + multi-membership sheet, confirmed book/collection deletion (BookDeleter removes container files), import behind toolbar with per-file failure banner; navigation seam BookDestination.view(for:) routes on book.format with ReaderPlaceholderView placeholders for Phases 4-5 to replace. Size-class must be read at window level, not inside split-view columns.
+Follow-ups noted by review (non-blocking, fix at VERIFY): BookCoverView placeholder color uses String.hashValue (unstable across launches); ImportStatusBanner leaks raw Readium error internals; LibraryViewModel lacks dedicated unit tests; ImportCoordinator.importFiles has no re-entrancy guard.

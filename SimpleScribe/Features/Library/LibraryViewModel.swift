@@ -14,7 +14,10 @@ import SimpleScribeCore
 @MainActor
 @Observable
 final class LibraryViewModel {
-    private let store: LibraryStore
+    /// Exposed (not `private`) so `BookGridView` can hand it to `BookDestination.view(for:
+    /// store:)` -- reader screens (Phase 4) persist position through the same store/context
+    /// every other book mutation in this app already goes through.
+    let store: LibraryStore
     private let importCoordinator: ImportCoordinator
 
     private(set) var allBooks: [Book] = []
