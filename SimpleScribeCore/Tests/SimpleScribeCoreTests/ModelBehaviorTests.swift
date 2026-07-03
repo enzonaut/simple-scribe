@@ -87,16 +87,16 @@ final class ModelBehaviorTests: XCTestCase {
     func test_addBook_is_idempotent() throws {
         let fiction = try store.createCollection(name: "Fiction")
         let book = makeBook("A")
-        store.addBook(book, to: fiction)
-        store.addBook(book, to: fiction)
+        try store.addBook(book, to: fiction)
+        try store.addBook(book, to: fiction)
         XCTAssertEqual(book.collections.count, 1)
     }
 
     func test_removeBook_untags_without_deleting_book() throws {
         let fiction = try store.createCollection(name: "Fiction")
         let book = makeBook("A")
-        store.addBook(book, to: fiction)
-        store.removeBook(book, from: fiction)
+        try store.addBook(book, to: fiction)
+        try store.removeBook(book, from: fiction)
 
         XCTAssertTrue(book.collections.isEmpty)
         XCTAssertEqual(store.allBooks().map(\.title), ["A"], "book remains after untag")

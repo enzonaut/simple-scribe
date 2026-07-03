@@ -80,25 +80,25 @@ public final class LibraryStore {
 
     /// Deletes a collection. Its books are kept — only the tag and its associations go
     /// away (nullify delete rule). DW-1.3.
-    public func deleteCollection(_ collection: BookCollection) {
+    public func deleteCollection(_ collection: BookCollection) throws {
         context.delete(collection)
-        try? context.save()
+        try context.save()
     }
 
     // MARK: - Tag / untag
 
     /// Adds `book` to `collection` if not already a member (idempotent).
-    public func addBook(_ book: Book, to collection: BookCollection) {
+    public func addBook(_ book: Book, to collection: BookCollection) throws {
         guard !book.collections.contains(where: { $0.id == collection.id }) else { return }
         book.collections.append(collection)
-        try? context.save()
+        try context.save()
     }
 
     /// Removes `book` from `collection` if present (idempotent). The book is untouched
     /// otherwise.
-    public func removeBook(_ book: Book, from collection: BookCollection) {
+    public func removeBook(_ book: Book, from collection: BookCollection) throws {
         book.collections.removeAll { $0.id == collection.id }
-        try? context.save()
+        try context.save()
     }
 
     // MARK: - Filter stages

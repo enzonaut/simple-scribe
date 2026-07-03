@@ -284,4 +284,11 @@ Phase 5 -- audio:
 - Book deletion was added to Phase 3 at plan confirmation (user opted in 2026-07-03): imported files need an exit path.
 ---
 ## Execution Log
-_To be filled during /code-foundations:build_
+
+### Phase 1: Foundation (Gate: Full)
+- [x] BUILD: Discovery + design + implementation (stub -> implement -> validate) complete
+- [x] REVIEW: Verification passed (32/32 tests; fresh build+launch verified on iPhone 17 Pro and iPad Pro 11")
+- [x] Committed
+Commit: d90d32f
+Summary: Domain core lives in local SPM package SimpleScribeCore (models Book/BookCollection/PositionState, LibraryStore.books(filter:) with include/exclude/search); app target SimpleScribe generated via xcodegen project.yml; Readium 3.10.0 resolved via SPM and proven by a working EPUB spike screen; downstream phases import SimpleScribeCore and register real screens in place of RootView placeholders.
+Follow-up noted by review (non-blocking): silent `try?` save failures in LibraryStore tag/untag paths -- fix when touching LibraryStore next.

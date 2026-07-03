@@ -30,7 +30,7 @@ final class PersistenceRoundTripTests: XCTestCase {
     func test_DW_1_3_many_to_many_round_trip() throws {
         let fiction = try store.createCollection(name: "Fiction")
         let book = makeBook("Dune")
-        store.addBook(book, to: fiction)
+        try store.addBook(book, to: fiction)
 
         // Re-fetch through a fresh context on the same store to prove persistence, not memory.
         let fresh = LibraryStore(context: ModelContext(container))
@@ -46,8 +46,8 @@ final class PersistenceRoundTripTests: XCTestCase {
         let fiction = try store.createCollection(name: "Fiction")
         let favorites = try store.createCollection(name: "Favorites")
         let book = makeBook("Dune")
-        store.addBook(book, to: fiction)
-        store.addBook(book, to: favorites)
+        try store.addBook(book, to: fiction)
+        try store.addBook(book, to: favorites)
 
         let fresh = LibraryStore(context: ModelContext(container))
         let fetched = try XCTUnwrap(fresh.allBooks().first)
@@ -57,9 +57,9 @@ final class PersistenceRoundTripTests: XCTestCase {
     func test_DW_1_3_deleting_collection_keeps_books() throws {
         let fiction = try store.createCollection(name: "Fiction")
         let book = makeBook("Dune")
-        store.addBook(book, to: fiction)
+        try store.addBook(book, to: fiction)
 
-        store.deleteCollection(fiction)
+        try store.deleteCollection(fiction)
 
         let fresh = LibraryStore(context: ModelContext(container))
         XCTAssertEqual(fresh.allBooks().map(\.title), ["Dune"], "book must survive collection deletion")
@@ -70,10 +70,10 @@ final class PersistenceRoundTripTests: XCTestCase {
         let fiction = try store.createCollection(name: "Fiction")
         let favorites = try store.createCollection(name: "Favorites")
         let book = makeBook("Dune")
-        store.addBook(book, to: fiction)
-        store.addBook(book, to: favorites)
+        try store.addBook(book, to: fiction)
+        try store.addBook(book, to: favorites)
 
-        store.deleteCollection(fiction)
+        try store.deleteCollection(fiction)
 
         let fresh = LibraryStore(context: ModelContext(container))
         let fetched = try XCTUnwrap(fresh.allBooks().first)
