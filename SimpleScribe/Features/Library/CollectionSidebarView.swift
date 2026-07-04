@@ -5,8 +5,14 @@ import SwiftUI
 /// none -> include -> exclude -> none, DW-3.3), with create/rename/delete (DW-3.2). Shown
 /// permanently alongside the grid on iPad, reachable via a toolbar toggle on iPhone
 /// (`LibraryView`'s `preferredCompactColumn`).
+///
+/// Reused by both tabs (PB-3): the collections *list* (`viewModel.collections`) is shared
+/// data either way, but which chip states light up is `filterState` -- that tab's own
+/// `LibraryFilterState`, bound in by `LibraryView`.
 struct CollectionSidebarView: View {
     var viewModel: LibraryViewModel
+    let tab: LibraryTab
+    @Binding var filterState: LibraryFilterState
     @Binding var preferredCompactColumn: NavigationSplitViewColumn
     /// Whole-window size class, computed once by `LibraryView` -- not read locally here,
     /// because the sidebar *column* itself is narrow even on a regular-width iPad
@@ -24,13 +30,13 @@ struct CollectionSidebarView: View {
         List {
             Section {
                 Button {
-                    viewModel.filterState.clearCollections()
+                    filterState.clearCollections()
                     preferredCompactColumn = .detail // on iPhone, picking a scope returns to the grid
                 } label: {
                     HStack {
-                        Text("All Books")
+                        Text(tab == .audio ? "All Audiobooks" : "All Books")
                         Spacer()
-                        if viewModel.filterState.perCollection.isEmpty {
+                        if filterState.perCollection.isEmpty {
                             Image(systemName: "checkmark")
                                 .foregroundStyle(.tint)
                         }
@@ -50,14 +56,14 @@ struct CollectionSidebarView: View {
                 }
             }
         }
-        .navigationTitle("Library")
+        .navigationTitle(tab.title)
         .toolbar {
             if isCompactDevice {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
                         preferredCompactColumn = .detail
                     } label: {
-                        Label("Books", systemImage: "books.vertical")
+                        Label(tab.title, systemImage: tab.systemImage)
                     }
                 }
             }
@@ -104,9 +110,9 @@ struct CollectionSidebarView: View {
     }
 
     private func collectionRow(_ collection: BookCollection) -> some View {
-        let state = viewModel.filterState.state(for: collection.id)
+        let state = filterState.state(for: collection.id)
         return Button {
-            viewModel.filterState.cycle(collection.id)
+            filterState.cycle(collection.id)
         } label: {
             HStack {
                 Text(collection.name)

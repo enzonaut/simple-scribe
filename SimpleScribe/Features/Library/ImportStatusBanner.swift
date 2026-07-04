@@ -10,9 +10,15 @@ import SwiftUI
 /// `autoDismissDelay` -- it used to linger indefinitely until manually closed, stale
 /// across navigation. A report with any failure never auto-dismisses (`ImportReport.
 /// isSuccessOnly`): the user must be able to read why a file failed, on their own time.
+///
+/// `currentTab` drives the PB-4 hint: when a report contains a book whose format belongs
+/// to the *other* tab (an m4b picked while on Books, say), a line naming where it actually
+/// landed is appended -- otherwise the book would just seem to have vanished, since the
+/// tab the user is looking at never shows it.
 struct ImportStatusBanner: View {
     let isImporting: Bool
     let report: ImportReport?
+    let currentTab: LibraryTab
     var onDismiss: () -> Void = {}
     /// Injectable (like `PositionAutosaver`'s `debounce`) so a test can use a
     /// millisecond-scale delay instead of waiting out the real 4 seconds.
@@ -48,6 +54,12 @@ struct ImportStatusBanner: View {
                         Text("\(failure.0.lastPathComponent): \(failure.1.description)")
                             .font(.footnote)
                             .foregroundStyle(.red)
+                    }
+                    if let hint = ImportDestinationHint.text(for: report.imported, currentTab: currentTab) {
+                        Text(hint)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("ImportDestinationHint")
                     }
                 }
                 .padding()

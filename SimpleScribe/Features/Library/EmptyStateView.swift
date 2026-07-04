@@ -4,6 +4,9 @@ import SwiftUI
 /// ever been imported) and zero-match (filters/search hide everything). Distinct copy and
 /// action per Norman's signifiers -- each tells the user exactly what happened and gives
 /// exactly one way out, rather than a single generic "nothing here."
+///
+/// `tab` makes the first-run copy format-aware (PB-3: "No audiobooks yet" vs. a PDF/EPUB
+/// prompt on the Books tab) -- see `LibraryTab.emptyLibraryMessage`.
 struct EmptyStateView: View {
     enum Kind {
         case firstRun
@@ -11,6 +14,7 @@ struct EmptyStateView: View {
     }
 
     let kind: Kind
+    let tab: LibraryTab
     var onImport: () -> Void = {}
     var onClearFilters: () -> Void = {}
 
@@ -34,14 +38,14 @@ struct EmptyStateView: View {
 
     private var symbolName: String {
         switch kind {
-        case .firstRun: return "books.vertical"
+        case .firstRun: return tab.systemImage
         case .zeroMatch: return "magnifyingglass"
         }
     }
 
     private var title: String {
         switch kind {
-        case .firstRun: return "Your library is empty"
+        case .firstRun: return tab == .audio ? "No audiobooks yet" : "No books yet"
         case .zeroMatch: return "No matches"
         }
     }
@@ -49,9 +53,9 @@ struct EmptyStateView: View {
     private var message: String {
         switch kind {
         case .firstRun:
-            return "Import a PDF, EPUB, or audiobook from Files to get started."
+            return tab.emptyLibraryMessage
         case .zeroMatch:
-            return "No books match your current filters and search."
+            return "No \(tab == .audio ? "audiobooks" : "books") match your current filters and search."
         }
     }
 
@@ -59,7 +63,7 @@ struct EmptyStateView: View {
     private var actionButton: some View {
         switch kind {
         case .firstRun:
-            Button("Import a Book", action: onImport)
+            Button(tab == .audio ? "Import an Audiobook" : "Import a Book", action: onImport)
                 .buttonStyle(.borderedProminent)
         case .zeroMatch:
             Button("Clear Filters", action: onClearFilters)

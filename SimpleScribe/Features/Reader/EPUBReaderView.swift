@@ -50,6 +50,10 @@ struct EPUBReaderView: View {
         .navigationTitle(book.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // PB-2: same principal-item "toolbar subtitle" pattern as PDFReaderView.
+            ToolbarItem(placement: .principal) {
+                ReaderProgressTitle(title: book.title, progress: lastKnownPosition.progress)
+            }
             if case .ready = loadState {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button {

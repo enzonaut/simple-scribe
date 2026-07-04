@@ -24,12 +24,25 @@ final class LibraryViewModel {
     private let importCoordinator: ImportCoordinator
 
     private(set) var allBooks: [Book] = []
-    private(set) var filteredBooks: [Book] = []
     private(set) var collections: [BookCollection] = []
 
-    var filterState = LibraryFilterState() {
-        didSet { recomputeFilteredBooks() }
+    /// Two tabs (PB-3), one shared data owner: rather than a second `LibraryViewModel`
+    /// instance per tab (which would need its own `allBooks`/`collections` fetch and its
+    /// own explicit refresh-propagation to the other tab after every mutation), this
+    /// single view model keeps ONE `allBooks`/`collections` cache and gives each tab only
+    /// its own small, cheap-to-duplicate `LibraryFilterState` (which chips are toggled,
+    /// what's typed into search) plus its own derived `filteredBooks`. A mutation from
+    /// either tab's UI (import, delete, tag/untag, collection CRUD) still only ever calls
+    /// the one `refresh()` below, so both tabs' derived lists are always in sync with no
+    /// separate propagation step to forget.
+    var booksFilterState = LibraryFilterState() {
+        didSet { recomputeFilteredBooks(for: .books) }
     }
+    var audioFilterState = LibraryFilterState() {
+        didSet { recomputeFilteredBooks(for: .audio) }
+    }
+
+    private var filteredBooksByTab: [LibraryTab: [Book]] = [.books: [], .audio: []]
 
     /// Surfaced by the view as an alert -- collection-name conflicts and deletion
     /// failures are never swallowed (same discipline the importer applies to file
@@ -47,13 +60,29 @@ final class LibraryViewModel {
     var isImporting: Bool { importCoordinator.isImporting }
     var lastImportReport: ImportReport? { importCoordinator.lastReport }
 
-    /// True exactly for the first-run empty state (DW-3.5): the whole library is empty,
-    /// independent of any active filter.
-    var isLibraryEmpty: Bool { allBooks.isEmpty }
+    /// This tab's current filtered/searched book list (PB-3).
+    func filteredBooks(for tab: LibraryTab) -> [Book] {
+        filteredBooksByTab[tab] ?? []
+    }
 
-    /// True for the zero-match empty state (DW-3.5): there are books, but the active
-    /// filter/search combination matches none of them.
-    var isZeroMatch: Bool { !allBooks.isEmpty && filteredBooks.isEmpty }
+    func filterState(for tab: LibraryTab) -> LibraryFilterState {
+        switch tab {
+        case .books: return booksFilterState
+        case .audio: return audioFilterState
+        }
+    }
+
+    /// True exactly for a tab's first-run empty state (DW-3.5, now format-scoped per tab,
+    /// PB-3): that tab's format has no books at all, independent of any active filter.
+    func isLibraryEmpty(for tab: LibraryTab) -> Bool {
+        !allBooks.contains { tab.formats.contains($0.format) }
+    }
+
+    /// True for a tab's zero-match empty state (DW-3.5): that tab has books, but the
+    /// active filter/search combination matches none of them.
+    func isZeroMatch(for tab: LibraryTab) -> Bool {
+        !isLibraryEmpty(for: tab) && filteredBooks(for: tab).isEmpty
+    }
 
     init(store: LibraryStore, importCoordinator: ImportCoordinator, playback: PlaybackService) {
         self.store = store
@@ -62,16 +91,20 @@ final class LibraryViewModel {
         refresh()
     }
 
-    /// Re-fetches books and collections from the store and re-applies the current
-    /// filter. Called after every mutating action.
+    /// Re-fetches books and collections from the store and re-applies both tabs' filters.
+    /// Called after every mutating action, so an import/delete/tag made from either tab is
+    /// immediately reflected in both (PB-4: an audiobook imported while on the Books tab
+    /// must already be there when the user switches to Audio).
     func refresh() {
         allBooks = store.allBooks()
         collections = store.allCollections()
-        recomputeFilteredBooks()
+        for tab in LibraryTab.allCases { recomputeFilteredBooks(for: tab) }
     }
 
-    private func recomputeFilteredBooks() {
-        filteredBooks = store.books(filter: filterState.libraryFilter)
+    private func recomputeFilteredBooks(for tab: LibraryTab) {
+        var filter = filterState(for: tab).libraryFilter
+        filter.formats = tab.formats
+        filteredBooksByTab[tab] = store.books(filter: filter)
     }
 
     // MARK: - Import
@@ -111,7 +144,10 @@ final class LibraryViewModel {
         do {
             let id = collection.id
             try store.deleteCollection(collection)
-            filterState.remove(id) // a deleted collection can't stay "active" in the filter
+            // A deleted collection can't stay "active" in either tab's filter -- both are
+            // scoped to the same shared collections list (PB-3).
+            booksFilterState.remove(id)
+            audioFilterState.remove(id)
             refresh()
         } catch {
             errorMessage = Self.message(for: error)
@@ -159,7 +195,7 @@ final class LibraryViewModel {
     }
 
     /// Dismisses the fullscreen reader/player and returns to the library exactly as it
-    /// was -- `filterState`/`allBooks`/`filteredBooks` are untouched by this call, so
+    /// was -- both tabs' filter states and filtered lists are untouched by this call, so
     /// active filters, search text, and the grid's own scroll position (held by SwiftUI,
     /// not this view model) survive the round trip unchanged.
     func closeBook() {

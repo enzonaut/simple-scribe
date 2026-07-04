@@ -5,8 +5,15 @@ import UniformTypeIdentifiers
 /// The detail column: search + active filters + the adaptive book grid + import. Grid
 /// tiles get wider (not just more numerous) on a regular-width canvas so iPad gets a
 /// deliberately different layout rather than a scaled-up phone screen (plan constraint).
+///
+/// Reused by both tabs (PB-3): `tab` picks which format scope's book list/empty-state copy
+/// to show, and `filterState` is *that tab's own* chip/search state (bound by `LibraryView`
+/// to `viewModel.booksFilterState`/`audioFilterState`) -- this view itself stays tab-scope-
+/// agnostic beyond reading those two inputs.
 struct BookGridView: View {
-    @Bindable var viewModel: LibraryViewModel
+    let viewModel: LibraryViewModel
+    let tab: LibraryTab
+    @Binding var filterState: LibraryFilterState
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -34,14 +41,15 @@ struct BookGridView: View {
             ImportStatusBanner(
                 isImporting: viewModel.isImporting,
                 report: viewModel.lastImportReport,
+                currentTab: tab,
                 onDismiss: { viewModel.dismissImportReport() }
             )
-            ActiveFiltersBar(collections: viewModel.collections, filterState: $viewModel.filterState)
+            ActiveFiltersBar(collections: viewModel.collections, filterState: $filterState)
 
-            if viewModel.isLibraryEmpty {
-                EmptyStateView(kind: .firstRun, onImport: { pickerMode = .files })
-            } else if viewModel.isZeroMatch {
-                EmptyStateView(kind: .zeroMatch, onClearFilters: { viewModel.filterState.clear() })
+            if viewModel.isLibraryEmpty(for: tab) {
+                EmptyStateView(kind: .firstRun, tab: tab, onImport: { pickerMode = .files })
+            } else if viewModel.isZeroMatch(for: tab) {
+                EmptyStateView(kind: .zeroMatch, tab: tab, onClearFilters: { filterState.clear() })
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth, maximum: tileWidth * 1.4), spacing: 16)], spacing: 20) {
@@ -50,7 +58,7 @@ struct BookGridView: View {
                         // `PersistentIdentifier`, not our own stable `UUID`) -- a more
                         // predictable, content-based identity for diffing regardless of
                         // how the model instance was fetched.
-                        ForEach(viewModel.filteredBooks, id: \.id) { book in
+                        ForEach(viewModel.filteredBooks(for: tab), id: \.id) { book in
                             BookCell(book: book, viewModel: viewModel)
                         }
                     }
@@ -65,9 +73,9 @@ struct BookGridView: View {
                 .contentMargins(.bottom, 96, for: .scrollContent)
             }
         }
-        .navigationTitle("Books")
+        .navigationTitle(tab.title)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $viewModel.filterState.search, prompt: "Search by title or author")
+        .searchable(text: $filterState.search, prompt: tab.searchPrompt)
         .toolbar {
             // No custom "show sidebar" button here: in compact width, NavigationSplitView
             // already renders an automatic back control labeled with the sidebar's own

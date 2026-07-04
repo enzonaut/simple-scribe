@@ -29,6 +29,17 @@ struct AudioPlayerView: View {
         }
         .navigationTitle(book.title)
         .navigationBarTitleDisplayMode(.inline)
+        // PB-2: same principal-item "toolbar subtitle" pattern the PDF/EPUB readers use
+        // (`ReaderProgressTitle`, `Features/Reader`) -- `playback.position` ticks forward
+        // as the book plays (`PlaybackService.recomputePosition`), so this stays live once
+        // loaded. Before `playback.loadedBook` catches up to `book` (or if it's still
+        // showing a previous book while tearing down), fall back to the book's own
+        // persisted position rather than another book's live one.
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                ReaderProgressTitle(title: book.title, progress: displayedProgress)
+            }
+        }
         .task(id: book.id) {
             if playback.loadedBook?.id != book.id {
                 playback.load(book)
@@ -77,6 +88,10 @@ struct AudioPlayerView: View {
         // container with its own identity boundary, so descendants keep theirs.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("AudioPlayerView")
+    }
+
+    private var displayedProgress: Double {
+        playback.loadedBook?.id == book.id ? playback.position.progress : book.position.progress
     }
 
     private var partTitle: String {

@@ -31,6 +31,7 @@ public final class LibraryStore {
             passesInclude(book, include: filter.include)
                 && passesExclude(book, exclude: filter.exclude)
                 && matchesSearch(book, needle: needle)
+                && passesFormat(book, formats: filter.formats)
         }
     }
 
@@ -135,6 +136,13 @@ public final class LibraryStore {
         guard !exclude.isEmpty else { return true }
         // Book is dropped if it belongs to any excluded collection (exclusion wins).
         return !book.collections.contains { exclude.contains($0.id) }
+    }
+
+    /// PB-3: the Books/Audio tab scope. Empty `formats` (the default `LibraryFilter()`)
+    /// matches every format, same "empty means no restriction" convention as `include`.
+    private func passesFormat(_ book: Book, formats: Set<BookFormat>) -> Bool {
+        guard !formats.isEmpty else { return true }
+        return formats.contains(book.format)
     }
 
     private func matchesSearch(_ book: Book, needle: String?) -> Bool {

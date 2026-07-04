@@ -1,13 +1,28 @@
 import SimpleScribeCore
 import SwiftUI
 
-/// The library's root: a `NavigationSplitView` that gives iPad a persistent two-column
-/// canvas (sidebar + grid always visible in regular width) while iPhone opens straight
-/// into the grid -- the primary task -- with the sidebar one tap away
-/// (`preferredCompactColumn`). This is the "compact equivalent," not a scaled-down
+/// One tab's library surface (PB-3: Books or Audio): a `NavigationSplitView` that gives
+/// iPad a persistent two-column canvas (sidebar + grid always visible in regular width)
+/// while iPhone opens straight into the grid -- the primary task -- with the sidebar one
+/// tap away (`preferredCompactColumn`). This is the "compact equivalent," not a scaled-down
 /// two-pane layout (DW-3.1, plan constraint: iPad exploits the canvas).
+///
+/// Both tabs share the *same* `viewModel` (one shared data owner, see that type's own doc
+/// comment) but each reads/writes its own `LibraryFilterState` -- `filterStateBinding`
+/// below is the one place that picks which of `viewModel.booksFilterState`/
+/// `audioFilterState` this tab's sidebar and grid are bound to.
+///
+/// Does **not** own the `.fullScreenCover` reader presentation -- `RootView` does, exactly
+/// once, wrapping the whole `TabView` (not one per tab). `viewModel.openedBook` is shared
+/// across both tabs' `LibraryView` instances; a `.fullScreenCover` attached separately in
+/// each tab's own view tree would both be bound to that same shared state and race to
+/// present it. `.fullScreenCover` presents over the entire window regardless of where in
+/// the hierarchy it's attached, so attaching it once at `RootView` still covers both tabs
+/// in every column-visibility state and orientation (FS-1's original reasoning, now scoped
+/// one level up).
 struct LibraryView: View {
     let viewModel: LibraryViewModel
+    let tab: LibraryTab
 
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var preferredCompactColumn: NavigationSplitViewColumn = .detail
@@ -27,54 +42,38 @@ struct LibraryView: View {
         ) {
             CollectionSidebarView(
                 viewModel: viewModel,
+                tab: tab,
+                filterState: filterStateBinding,
                 preferredCompactColumn: $preferredCompactColumn,
                 isCompactDevice: horizontalSizeClass == .compact
             )
         } detail: {
             NavigationStack {
-                BookGridView(viewModel: viewModel)
+                BookGridView(viewModel: viewModel, tab: tab, filterState: filterStateBinding)
             }
         }
         .navigationSplitViewStyle(.balanced)
-        // Attached here, above the split view, not inside `BookGridView`: `.fullScreenCover`
-        // always presents modally over the *entire window* no matter where in the view
-        // hierarchy it's attached, so this single modifier covers the sidebar/grid split
-        // in every column-visibility state -- iPad in both orientations, iPhone landscape
-        // included (FS-1). `item:` hands the unwrapped `Book` straight to the closure
-        // instead of a forced-unwrap; `viewModel.openedBook` (nil = library showing) is the
-        // router `BookCell.openBook(_:)` sets and the reader's own Done button clears.
-        .fullScreenCover(item: openedBookBinding) { book in
-            NavigationStack {
-                BookDestination.view(for: book, store: viewModel.store, playback: viewModel.playback)
-                    .toolbar {
-                        // Every reader/player screen assumes a NavigationStack ancestor for
-                        // its own toolbar (EPUB font controls, etc.) -- this modifier merges
-                        // with each screen's own `.toolbar` rather than replacing it.
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button("Done") { viewModel.closeBook() }
-                                .accessibilityIdentifier("CloseReaderButton")
-                        }
-                    }
-            }
-        }
     }
 
-    private var openedBookBinding: Binding<Book?> {
-        Binding(
-            get: { viewModel.openedBook },
-            set: { newValue in
-                if let newValue { viewModel.openBook(newValue) } else { viewModel.closeBook() }
-            }
-        )
+    private var filterStateBinding: Binding<LibraryFilterState> {
+        switch tab {
+        case .books:
+            return Binding(get: { viewModel.booksFilterState }, set: { viewModel.booksFilterState = $0 })
+        case .audio:
+            return Binding(get: { viewModel.audioFilterState }, set: { viewModel.audioFilterState = $0 })
+        }
     }
 }
 
 #Preview {
     let container = try! LibrarySchema.makeInMemoryContainer()
     let store = LibraryStore(container: container)
-    LibraryView(viewModel: LibraryViewModel(
-        store: store,
-        importCoordinator: ImportCoordinator(modelContainer: container),
-        playback: PlaybackService(store: store)
-    ))
+    LibraryView(
+        viewModel: LibraryViewModel(
+            store: store,
+            importCoordinator: ImportCoordinator(modelContainer: container),
+            playback: PlaybackService(store: store)
+        ),
+        tab: .books
+    )
 }

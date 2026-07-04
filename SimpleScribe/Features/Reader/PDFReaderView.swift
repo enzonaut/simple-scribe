@@ -46,6 +46,15 @@ struct PDFReaderView: View {
         }
         .navigationTitle(book.title)
         .navigationBarTitleDisplayMode(.inline)
+        // PB-2: the reading-progress percentage stays visible while reading, not just in
+        // the library grid. A principal toolbar item (title + percentage caption
+        // underneath) reads as a "toolbar subtitle" without depending on the
+        // `navigationSubtitle` API this app's iOS 17 minimum can't assume is available.
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                ReaderProgressTitle(title: book.title, progress: lastKnownPosition.progress)
+            }
+        }
         .task {
             switch PDFBookLoader.load(book) {
             case .success(let document): loadState = .ready(document)

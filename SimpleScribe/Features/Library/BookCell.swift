@@ -2,7 +2,9 @@ import SimpleScribeCore
 import SwiftUI
 
 /// One book in the library grid: cover, title (truncates gracefully), author, and a
-/// reading-progress bar. Delete (context menu, DW-3.6) is irreversible so it always asks
+/// reading-progress bar with its rounded percentage (PB-1; hidden for an unstarted book --
+/// see `ReadingProgressFormatter`, the one source of truth every progress display in the
+/// app reads from). Delete (context menu, DW-3.6) is irreversible so it always asks
 /// for confirmation first (plan's rollback note); editing collections opens a sheet
 /// (DW-3.2).
 struct BookCell: View {
@@ -29,9 +31,16 @@ struct BookCell: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                if book.position.progress > 0 {
-                    ProgressView(value: book.position.progress)
-                        .tint(.accentColor)
+                if let percentText = ReadingProgressFormatter.percentageText(for: book.position.progress) {
+                    HStack(spacing: 6) {
+                        ProgressView(value: book.position.progress)
+                            .tint(.accentColor)
+                        Text(percentText)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .accessibilityIdentifier("BookProgressLabel")
+                    }
                 }
             }
         }

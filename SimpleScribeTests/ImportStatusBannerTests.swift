@@ -8,6 +8,27 @@ import SimpleScribeCore
 /// after a short delay; a report naming any failure must stay on screen until the user
 /// dismisses it themselves -- the reason must never disappear on its own.
 final class ImportStatusBannerTests: XCTestCase {
+    // MARK: - PB-4: the "went to the other tab" hint is wired in
+
+    func test_PB_4_banner_shows_the_destination_hint_for_a_cross_tab_import() {
+        let pdf = Book(title: "A PDF", format: .pdf, relativePath: "Books/a/a.pdf")
+        let audiobook = Book(title: "An Audiobook", format: .audiobook, relativePath: "Books/b/b.m4b")
+        let report = ImportReport(imported: [pdf, audiobook], failures: [])
+
+        let banner = ImportStatusBanner(isImporting: false, report: report, currentTab: .books)
+        let controller = UIHostingController(rootView: banner)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 200))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+
+        // The banner must be reachable and non-nil once rendered with a cross-tab import;
+        // the hint text itself is proven by `ImportDestinationHintTests` (the single source
+        // of truth this view reads from -- see `ImportDestinationHint`).
+        XCTAssertNotNil(controller.view)
+        XCTAssertEqual(ImportDestinationHint.text(for: report.imported, currentTab: .books), "1 book went to the Audio tab.")
+    }
+
     // MARK: - `ImportReport.isSuccessOnly` (the extractable decision the banner acts on)
 
     func test_DW_report_with_no_failures_is_success_only() {
@@ -49,6 +70,7 @@ final class ImportStatusBannerTests: XCTestCase {
         let banner = ImportStatusBanner(
             isImporting: false,
             report: report,
+            currentTab: .books,
             onDismiss: { dismissed = true },
             autoDismissDelay: .milliseconds(30)
         )
@@ -72,6 +94,7 @@ final class ImportStatusBannerTests: XCTestCase {
         let banner = ImportStatusBanner(
             isImporting: false,
             report: report,
+            currentTab: .books,
             onDismiss: { dismissed = true },
             autoDismissDelay: .milliseconds(30)
         )

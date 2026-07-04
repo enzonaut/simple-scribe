@@ -51,13 +51,13 @@ final class LibraryViewModelTests: XCTestCase {
         insertBook("B")
         viewModel.refresh()
         XCTAssertEqual(Set(viewModel.allBooks.map(\.title)), ["A", "B"])
-        XCTAssertEqual(Set(viewModel.filteredBooks.map(\.title)), ["A", "B"], "no active filter shows everything")
+        XCTAssertEqual(Set(viewModel.filteredBooks(for: .books).map(\.title)), ["A", "B"], "no active filter shows everything (both are epub, so both are in the Books tab scope)")
 
         var state = LibraryFilterState()
         state.cycle(fiction.id) // -> include
-        viewModel.filterState = state
+        viewModel.booksFilterState = state
 
-        XCTAssertEqual(viewModel.filteredBooks.map(\.title), ["A"], "filteredBooks must reflect LibraryStore's include semantics for the new filter")
+        XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), ["A"], "filteredBooks must reflect LibraryStore's include semantics for the new filter")
     }
 
     func test_filterState_exclude_removes_matching_books_from_filteredBooks() throws {
@@ -69,9 +69,9 @@ final class LibraryViewModelTests: XCTestCase {
         var state = LibraryFilterState()
         state.cycle(dnf.id) // -> include
         state.cycle(dnf.id) // -> exclude
-        viewModel.filterState = state
+        viewModel.booksFilterState = state
 
-        XCTAssertEqual(viewModel.filteredBooks.map(\.title), ["B"])
+        XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), ["B"])
     }
 
     // MARK: - Search composes with filters
@@ -86,9 +86,9 @@ final class LibraryViewModelTests: XCTestCase {
         var state = LibraryFilterState()
         state.cycle(fiction.id) // -> include
         state.search = "dune"
-        viewModel.filterState = state
+        viewModel.booksFilterState = state
 
-        XCTAssertEqual(viewModel.filteredBooks.map(\.title), ["Dune"], "search composes with (narrows further than) the collection filter, not just replaces it")
+        XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), ["Dune"], "search composes with (narrows further than) the collection filter, not just replaces it")
     }
 
     func test_blank_search_applies_no_filter() throws {
@@ -98,27 +98,82 @@ final class LibraryViewModelTests: XCTestCase {
 
         var state = LibraryFilterState()
         state.search = "   "
-        viewModel.filterState = state
+        viewModel.booksFilterState = state
 
-        XCTAssertEqual(Set(viewModel.filteredBooks.map(\.title)), ["Dune", "Foundation"])
+        XCTAssertEqual(Set(viewModel.filteredBooks(for: .books).map(\.title)), ["Dune", "Foundation"])
     }
 
     // MARK: - Empty-state flags
 
     func test_isLibraryEmpty_and_isZeroMatch_reflect_allBooks_vs_filteredBooks() throws {
-        XCTAssertTrue(viewModel.isLibraryEmpty)
-        XCTAssertFalse(viewModel.isZeroMatch)
+        XCTAssertTrue(viewModel.isLibraryEmpty(for: .books))
+        XCTAssertFalse(viewModel.isZeroMatch(for: .books))
 
         insertBook("Dune")
         viewModel.refresh()
-        XCTAssertFalse(viewModel.isLibraryEmpty)
-        XCTAssertFalse(viewModel.isZeroMatch)
+        XCTAssertFalse(viewModel.isLibraryEmpty(for: .books))
+        XCTAssertFalse(viewModel.isZeroMatch(for: .books))
 
         var state = LibraryFilterState()
         state.search = "nonexistent title"
-        viewModel.filterState = state
-        XCTAssertFalse(viewModel.isLibraryEmpty, "the library itself is not empty")
-        XCTAssertTrue(viewModel.isZeroMatch, "there are books, but none match the active filter")
+        viewModel.booksFilterState = state
+        XCTAssertFalse(viewModel.isLibraryEmpty(for: .books), "the library itself is not empty")
+        XCTAssertTrue(viewModel.isZeroMatch(for: .books), "there are books, but none match the active filter")
+    }
+
+    // MARK: - PB-3: tab format scoping
+
+    func test_PB_3_books_tab_shows_only_pdf_and_epub() throws {
+        let context = ModelContext(container)
+        let pdf = Book(title: "A PDF", format: .pdf, relativePath: "a.pdf")
+        let epub = Book(title: "An EPUB", format: .epub, relativePath: "b.epub")
+        let audiobook = Book(title: "An Audiobook", format: .audiobook, relativePath: "c.m4b")
+        [pdf, epub, audiobook].forEach(context.insert)
+        try context.save()
+        viewModel.refresh()
+
+        XCTAssertEqual(Set(viewModel.filteredBooks(for: .books).map(\.title)), ["A PDF", "An EPUB"])
+        XCTAssertEqual(viewModel.filteredBooks(for: .audio).map(\.title), ["An Audiobook"])
+    }
+
+    func test_PB_3_each_tab_has_its_own_independent_filter_and_search_state() throws {
+        let context = ModelContext(container)
+        let epub = Book(title: "Dune", format: .epub, relativePath: "dune.epub")
+        let audiobook = Book(title: "Dune", format: .audiobook, relativePath: "dune.m4b")
+        [epub, audiobook].forEach(context.insert)
+        try context.save()
+        viewModel.refresh()
+
+        var booksState = LibraryFilterState()
+        booksState.search = "dune"
+        viewModel.booksFilterState = booksState
+
+        // Setting the Books tab's search must not affect the Audio tab's own state.
+        XCTAssertEqual(viewModel.audioFilterState.search, "")
+        XCTAssertEqual(viewModel.filteredBooks(for: .audio).map(\.title), ["Dune"], "Audio tab is unaffected by the Books tab's search")
+        XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), ["Dune"])
+    }
+
+    func test_PB_3_isLibraryEmpty_is_scoped_per_tab() throws {
+        let context = ModelContext(container)
+        let pdf = Book(title: "A PDF", format: .pdf, relativePath: "a.pdf")
+        context.insert(pdf)
+        try context.save()
+        viewModel.refresh()
+
+        XCTAssertFalse(viewModel.isLibraryEmpty(for: .books), "Books tab has a PDF")
+        XCTAssertTrue(viewModel.isLibraryEmpty(for: .audio), "Audio tab has no audiobooks yet")
+    }
+
+    func test_PB_4_refresh_after_import_updates_both_tabs_derived_lists() async throws {
+        // Mirrors PB-4: an import from either tab must land the book in the right tab
+        // immediately, with no separate propagation step to remember.
+        let importer = BookImporter(modelContainer: container)
+        _ = await importer.importFiles([Fixtures.url("book.m4b")])
+        viewModel.refresh()
+
+        XCTAssertEqual(viewModel.filteredBooks(for: .audio).count, 1)
+        XCTAssertTrue(viewModel.filteredBooks(for: .books).isEmpty)
     }
 
     // MARK: - Collection CRUD
@@ -158,13 +213,29 @@ final class LibraryViewModelTests: XCTestCase {
         let collection = try XCTUnwrap(viewModel.collections.first)
         var state = LibraryFilterState()
         state.cycle(collection.id) // -> include
-        viewModel.filterState = state
-        XCTAssertEqual(viewModel.filterState.state(for: collection.id), .include)
+        viewModel.booksFilterState = state
+        XCTAssertEqual(viewModel.booksFilterState.state(for: collection.id), .include)
 
         viewModel.deleteCollection(collection)
 
         XCTAssertTrue(viewModel.collections.isEmpty)
-        XCTAssertEqual(viewModel.filterState.state(for: collection.id), .none, "a deleted collection must not stay 'active' in the filter")
+        XCTAssertEqual(viewModel.booksFilterState.state(for: collection.id), .none, "a deleted collection must not stay 'active' in the filter")
+    }
+
+    func test_PB_3_deleteCollection_clears_it_from_both_tabs_filters() throws {
+        viewModel.createCollection(name: "Fiction")
+        let collection = try XCTUnwrap(viewModel.collections.first)
+        var books = LibraryFilterState()
+        books.cycle(collection.id) // -> include
+        viewModel.booksFilterState = books
+        var audio = LibraryFilterState()
+        audio.cycle(collection.id) // -> include
+        viewModel.audioFilterState = audio
+
+        viewModel.deleteCollection(collection)
+
+        XCTAssertEqual(viewModel.booksFilterState.state(for: collection.id), .none)
+        XCTAssertEqual(viewModel.audioFilterState.state(for: collection.id), .none)
     }
 
     func test_addBook_and_removeBook_tag_and_untag_the_book() throws {
@@ -211,15 +282,15 @@ final class LibraryViewModelTests: XCTestCase {
         var state = LibraryFilterState()
         state.cycle(fiction.id) // -> include
         state.search = "dun"
-        viewModel.filterState = state
-        let expectedFiltered = viewModel.filteredBooks.map(\.title)
+        viewModel.booksFilterState = state
+        let expectedFiltered = viewModel.filteredBooks(for: .books).map(\.title)
 
         viewModel.openBook(dune)
         viewModel.closeBook()
 
-        XCTAssertEqual(viewModel.filterState.state(for: fiction.id), .include, "the active collection filter must survive an open/close round trip")
-        XCTAssertEqual(viewModel.filterState.search, "dun", "typed search text must survive an open/close round trip")
-        XCTAssertEqual(viewModel.filteredBooks.map(\.title), expectedFiltered, "the filtered book list itself must be unaffected by opening/closing a reader")
+        XCTAssertEqual(viewModel.booksFilterState.state(for: fiction.id), .include, "the active collection filter must survive an open/close round trip")
+        XCTAssertEqual(viewModel.booksFilterState.search, "dun", "typed search text must survive an open/close round trip")
+        XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), expectedFiltered, "the filtered book list itself must be unaffected by opening/closing a reader")
     }
 
     // MARK: - deleteBook delegates to BookDeleter
