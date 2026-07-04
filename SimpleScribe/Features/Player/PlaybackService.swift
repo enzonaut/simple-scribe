@@ -64,6 +64,9 @@ final class PlaybackService {
     private var pendingResumeOffset: TimeInterval = 0
     private var timeObserverToken: Any?
     private var currentItemObservation: NSKeyValueObservation?
+    // Same isolation reasoning as `notificationTokens` below: only touched from
+    // `observeEndOfQueue`/`teardown` (MainActor) and `deinit` (nonisolated).
+    @ObservationIgnored private nonisolated(unsafe) var endOfQueueToken: NSObjectProtocol?
     // `@ObservationIgnored` keeps this a plain stored property (the @Observable macro would
     // otherwise wrap it in accessors, where isolation attributes have no effect).
     // `nonisolated(unsafe)`: only touched from `init` (MainActor) and `deinit` (always
@@ -82,6 +85,7 @@ final class PlaybackService {
 
     deinit {
         notificationTokens.forEach { NotificationCenter.default.removeObserver($0) }
+        if let endOfQueueToken { NotificationCenter.default.removeObserver(endOfQueueToken) }
     }
 
     // MARK: - Loading (DW-5.1 parts/chapters, DW-5.3 resume)
@@ -124,6 +128,7 @@ final class PlaybackService {
         player = queue
         observeCurrentItem(of: queue)
         addPeriodicTimeObserver(to: queue)
+        if let lastItem = items.last { observeEndOfQueue(lastItem) }
 
         Task { [resolvedParts, startPartIndex] in
             await loadDurationsAndChapters(resolvedParts: resolvedParts, singleFileFallbackIndex: startPartIndex)
@@ -211,6 +216,7 @@ final class PlaybackService {
         currentPartIndex = index
         currentTime = 0
         observeCurrentItem(of: player)
+        if let lastItem = items.last { observeEndOfQueue(lastItem) }
         recomputePosition()
         autosaver?.schedule(position)
         updateNowPlayingInfo()
@@ -311,6 +317,38 @@ final class PlaybackService {
         updateNowPlayingInfo()
     }
 
+    /// Observes `AVPlayerItemDidPlayToEndTimeNotification` for `lastItem` -- the last
+    /// item in the current queue -- and replaces any previous such observation.
+    ///
+    /// `handleCurrentItemChanged(nil)` above (the KVO `currentItem` transition) was
+    /// found, live, to leave `isPlaying` stuck `true` in the foreground when a book's
+    /// last part finished playing normally: after a *backgrounded* completion the same
+    /// path reset it correctly, but in the foreground the transition either arrived too
+    /// late or not at all before the UI was inspected. `AVPlayerItemDidPlayToEndTime`
+    /// fires deterministically the instant the item itself finishes, independent of
+    /// whatever `AVQueuePlayer` does with `currentItem` afterward, so it resets the
+    /// state directly instead of waiting on that KVO transition. Kept alongside the
+    /// existing KVO path rather than replacing it (harmless if both fire).
+    private func observeEndOfQueue(_ lastItem: AVPlayerItem) {
+        if let endOfQueueToken { NotificationCenter.default.removeObserver(endOfQueueToken) }
+        endOfQueueToken = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemDidPlayToEndTime, object: lastItem, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.handleLastPartDidFinish() }
+        }
+    }
+
+    /// Not `private` for the same reason as `handleCurrentItemChanged`: driven directly
+    /// in tests the way the real `AVPlayerItemDidPlayToEndTime` notification would.
+    func handleLastPartDidFinish() {
+        isPlaying = false
+        if let autosaver {
+            recomputePosition()
+            autosaver.flush(position)
+        }
+        updateNowPlayingInfo()
+    }
+
     private func addPeriodicTimeObserver(to player: AVQueuePlayer) {
         removePeriodicTimeObserver()
         timeObserverToken = player.addPeriodicTimeObserver(forInterval: Self.periodicTickInterval, queue: .main) { [weak self] time in
@@ -341,6 +379,8 @@ final class PlaybackService {
         player?.pause()
         removePeriodicTimeObserver()
         currentItemObservation = nil
+        if let endOfQueueToken { NotificationCenter.default.removeObserver(endOfQueueToken) }
+        endOfQueueToken = nil
         player = nil
         autosaver = nil
         isPlaying = false

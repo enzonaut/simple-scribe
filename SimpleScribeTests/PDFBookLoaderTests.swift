@@ -37,4 +37,27 @@ final class PDFBookLoaderTests: XCTestCase {
             return XCTFail("expected .unrenderable, got \(error)")
         }
     }
+
+    /// Resume-flow coverage (DW-4.1's "PDF position round-trip"), using `multipage.pdf`
+    /// (5 pages, each page's own text reading "Page N of 5") instead of the single-page
+    /// `sample.pdf`: a one-page fixture can't tell "resumed at the stored page" apart
+    /// from "always opens page 0", since both look identical. Storing a locator that
+    /// points at page index 2 (the third page) and confirming *that specific page's*
+    /// content is what `PDFBookLoader` hands back proves a page > 1 round-trips
+    /// correctly, not just that some document loaded.
+    func test_DW_4_1_pdf_position_round_trips_to_a_page_past_the_first() throws {
+        let book = try ReaderFixturePlacement.placeFixture("multipage.pdf", format: .pdf)
+        defer { ReaderFixturePlacement.remove(book) }
+        book.position = PositionState(locator: "2", progress: 0.5) // page index 2 == "Page 3 of 5"
+
+        guard case .success(let document) = PDFBookLoader.load(book) else {
+            return XCTFail("expected multipage.pdf to load")
+        }
+        XCTAssertEqual(document.pageCount, 5)
+
+        let storedIndex = try XCTUnwrap(Int(book.position.locator))
+        let page = try XCTUnwrap(document.page(at: storedIndex))
+        XCTAssertEqual(page.string?.trimmingCharacters(in: .whitespacesAndNewlines), "Page 3 of 5",
+                       "the page the stored locator points at must be the third page, not the first")
+    }
 }

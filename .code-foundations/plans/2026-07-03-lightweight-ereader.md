@@ -1,8 +1,9 @@
 # Plan: Lightweight ereader app (simple-scribe)
 **Created:** 2026-07-03
-**Status:** in-progress
+**Status:** complete
 **Started:** 2026-07-03 09:05
-**Current Phase:** 1
+**Completed:** 2026-07-03 15:32
+**Duration:** 2026-07-03 09:05 -> 15:32 (~6.5h)
 **Workspace:** branch: feature/lightweight-ereader
 **Complexity:** medium
 ---
@@ -321,3 +322,10 @@ Summary: PDFReaderView (PDFKit) and EPUBReaderView (Readium navigator) registere
 - [x] Committed
 Commit: f1088d2
 Summary: PlaybackService (single AVFoundation owner: AVQueuePlayer multi-part, AVAudioSession, Now Playing, remote commands) + helpers (PartListBuilder, ChapterListLoader with single-chapter fallback, PlaybackLocatorCoding part|offset, PlaybackSpeedStore per-book, NowPlayingInfoBuilder); AudioPlayerView registered in BookDestination (seam now takes playback:); background-audio mode in project.yml; positions flush on pause/interruption/route change/tick; second book stops the first; last placeholder deleted -- all three formats route to real screens.
+
+### VERIFY (full-suite verification)
+- [x] All review follow-ups fixed: deterministic FNV-1a cover colors, plain-language import errors (engine diagnostics log-only), ImportCoordinator re-entrancy queue, LibraryViewModelTests (12 tests)
+- [x] Compiler warnings fixed (deprecated seek(to:), @ObservationIgnored token array); LSSupportsOpeningDocumentsInPlace declared
+- [x] docs/code-standards.md regenerated from the real codebase
+- [x] Full suites green: SimpleScribeCore 40/40, app 137/137; clean build zero code warnings (iPhone + iPad destinations)
+Commit: e28bdd0

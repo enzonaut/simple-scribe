@@ -84,10 +84,13 @@ struct CollectionSidebarView: View {
             }
             Button("Cancel", role: .cancel) {}
         }
-        .confirmationDialog(
+        // `.alert`, not `.confirmationDialog` -- see the matching note in `BookCell`:
+        // triggered from this row's `.contextMenu`, a confirmationDialog here rendered
+        // as a cell-anchored popover with its Cancel button silently dropped by iOS.
+        // `.alert` always presents as a centered, non-anchored modal, so Cancel stays.
+        .alert(
             deletingCollection.map { "Delete \u{201C}\($0.name)\u{201D}?" } ?? "Delete collection?",
-            isPresented: deleteBinding,
-            titleVisibility: .visible
+            isPresented: deleteBinding
         ) {
             Button("Delete", role: .destructive) {
                 if let collection = deletingCollection {

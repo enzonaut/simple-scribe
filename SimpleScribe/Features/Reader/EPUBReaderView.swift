@@ -57,15 +57,18 @@ struct EPUBReaderView: View {
                     } label: {
                         Image(systemName: "textformat.size.smaller")
                     }
+                    .accessibilityIdentifier("EPUBFontSizeSmaller")
                     Text("\(Int(preferences.epubFontSize * 100))%")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .accessibilityIdentifier("EPUBFontSizeLabel")
                     Button {
                         preferences.setEPUBFontSize(preferences.epubFontSize + 0.1)
                     } label: {
                         Image(systemName: "textformat.size.larger")
                     }
+                    .accessibilityIdentifier("EPUBFontSizeLarger")
                 }
             }
         }

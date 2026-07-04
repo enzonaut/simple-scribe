@@ -98,6 +98,30 @@ afconvert -f m4af -d aac "$WAV" "$BUILD/plain.m4a" >/dev/null
 swift stamp-metadata.swift "$BUILD/plain.m4a" "$DIR/book.m4b" "SimpleScribe Test Audiobook" "Fixture Narrator"
 echo "Wrote book.m4b"
 
+# --- Audio: book-long.m4b (~30s of tone, not silence) -----------------------
+# Long enough (and audibly non-silent, unlike book.m4b's 2s of silence) for
+# resume-flow tests that need a locator offset several seconds in -- a 2s fixture
+# can't tell "resumed at 6s" apart from "clamped to the end".
+LONG_WAV="$BUILD/tone.wav"
+python3 - "$LONG_WAV" <<'PYEOF'
+import sys, wave, struct, math
+path = sys.argv[1]
+framerate = 22050
+duration_s = 30
+freq = 440.0  # A4, a plain audible tone rather than silence
+w = wave.open(path, "w")
+w.setnchannels(1); w.setsampwidth(2); w.setframerate(framerate)
+frames = bytearray()
+for n in range(framerate * duration_s):
+    sample = int(3000 * math.sin(2 * math.pi * freq * (n / framerate)))
+    frames += struct.pack("<h", sample)
+w.writeframes(bytes(frames))
+w.close()
+PYEOF
+afconvert -f m4af -d aac "$LONG_WAV" "$BUILD/long.m4a" >/dev/null
+swift stamp-metadata.swift "$BUILD/long.m4a" "$DIR/book-long.m4b" "SimpleScribe Long Audiobook" "Fixture Narrator"
+echo "Wrote book-long.m4b"
+
 # --- Audio: folder of mp3 parts (tagged, track-numbered) -------------------
 rm -rf folder-book folder-book-no-tags
 mkdir -p folder-book folder-book-no-tags

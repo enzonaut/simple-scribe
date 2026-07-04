@@ -67,6 +67,15 @@ struct AudioPlayerView: View {
             Spacer()
         }
         .padding()
+        // `.accessibilityElement(children: .contain)` is load bearing, not decorative:
+        // without it, this container's own `.accessibilityIdentifier("AudioPlayerView")`
+        // was found, live, to shadow every descendant button's own identifier --
+        // `PlayPauseButton`/`SkipBackward15`/`SkipForward15` all reported back
+        // "AudioPlayerView" to the accessibility tree instead of their own set
+        // identifiers, making them unfindable by identifier for UI automation/VoiceOver
+        // targeting. `.contain` tells UIKit's accessibility bridge this is a proper
+        // container with its own identity boundary, so descendants keep theirs.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("AudioPlayerView")
     }
 

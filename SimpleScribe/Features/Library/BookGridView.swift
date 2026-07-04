@@ -45,12 +45,24 @@ struct BookGridView: View {
             } else {
                 ScrollView {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: tileWidth, maximum: tileWidth * 1.4), spacing: 16)], spacing: 20) {
-                        ForEach(viewModel.filteredBooks) { book in
+                        // Explicit `id: \.id` rather than relying on `Book`'s SwiftData-
+                        // synthesized `Identifiable` conformance (which identifies by
+                        // `PersistentIdentifier`, not our own stable `UUID`) -- a more
+                        // predictable, content-based identity for diffing regardless of
+                        // how the model instance was fetched.
+                        ForEach(viewModel.filteredBooks, id: \.id) { book in
                             BookCell(book: book, viewModel: viewModel)
                         }
                     }
                     .padding()
                 }
+                // `.searchable` renders as a floating pill anchored near the bottom edge
+                // (not pinned in the nav bar), with no content inset of its own -- without
+                // this, the last row's title/author captions sit behind it. Bottom content
+                // margin, not just trailing padding on the grid, so it applies to the
+                // ScrollView's own inset (and thus scrolls-past-content correctly) rather
+                // than just adding blank space inside the grid.
+                .contentMargins(.bottom, 96, for: .scrollContent)
             }
         }
         .navigationTitle("Books")

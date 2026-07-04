@@ -40,8 +40,8 @@ final class PlaybackServiceTests: XCTestCase {
     /// Places a fixture and inserts its `Book` into `store`'s context, mirroring how a real
     /// reader screen receives a book already fetched through the same store it persists
     /// position through (see `PositionAutosaverTests`' identical note).
-    private func insertM4BBook(title: String = "M4B Book") throws -> Book {
-        let placed = try ReaderFixturePlacement.placeFixture("book.m4b", format: .audiobook)
+    private func insertM4BBook(_ fixture: String = "book.m4b", title: String = "M4B Book") throws -> Book {
+        let placed = try ReaderFixturePlacement.placeFixture(fixture, format: .audiobook)
         return try insert(placed, title: title)
     }
 
@@ -113,6 +113,37 @@ final class PlaybackServiceTests: XCTestCase {
         XCTAssertFalse(service.isPlaying, "a finished book must not report itself as still playing")
     }
 
+    /// Regression: e2e found `isPlaying` stuck `true` in the foreground after the last
+    /// part finished, even though the same completion reset it correctly once
+    /// backgrounded -- the `currentItem -> nil` KVO transition (covered above) was not
+    /// reliable enough alone. `handleLastPartDidFinish` is driven by
+    /// `AVPlayerItemDidPlayToEndTimeNotification` on the last queued item instead, which
+    /// this test exercises directly the same way the suite drives the KVO path.
+    func test_DW_last_part_finishing_via_did_play_to_end_time_resets_isPlaying() async throws {
+        let book = try insertM4BBook()
+        service.load(book)
+        await PlaybackTestSupport.waitUntil { self.service.totalDuration > 0 }
+        service.play()
+        XCTAssertTrue(service.isPlaying)
+
+        service.handleLastPartDidFinish()
+
+        XCTAssertFalse(service.isPlaying, "the last part finishing (via did-play-to-end-time) must reset isPlaying even if the currentItem KVO transition is late or missed")
+    }
+
+    func test_DW_last_part_finishing_flushes_the_final_position() async throws {
+        let book = try insertM4BBook()
+        service.load(book)
+        await PlaybackTestSupport.waitUntil { self.service.totalDuration > 0 }
+        service.play()
+        service.skip(by: 1)
+
+        service.handleLastPartDidFinish()
+
+        let refetched = try XCTUnwrap(store.allBooks().first { $0.id == book.id })
+        XCTAssertEqual(refetched.position.locator, service.position.locator, "the position at the moment of finishing must be persisted immediately, not just scheduled")
+    }
+
     // MARK: - DW-5.2: speed adjusts live and persists per book
 
     func test_DW_5_2_setting_rate_applies_immediately_and_clamps() throws {
@@ -172,6 +203,25 @@ final class PlaybackServiceTests: XCTestCase {
         service.load(book)
         XCTAssertEqual(service.currentPartIndex, 0)
         XCTAssertEqual(service.currentTime, 0)
+    }
+
+    /// Resume-flow coverage using `book-long.m4b` (~30s of tone, not `book.m4b`'s 2s of
+    /// silence): a 2s fixture can't distinguish "resumed at 10s" from "clamped to
+    /// duration" -- both land at (about) the same spot. A ~30s fixture with an offset
+    /// well past 5s in the middle of the file proves the stored offset actually
+    /// round-trips to a real mid-file position, not just an artifact of clamping.
+    func test_DW_5_3_long_audiobook_resumes_at_an_offset_past_five_seconds() async throws {
+        let book = try insertM4BBook("book-long.m4b", title: "Long Book")
+        try store.updatePosition(
+            PositionState(locator: PlaybackLocatorCoding.encode(PlaybackLocator(partIndex: 0, offset: 12.5)), progress: 0.4),
+            for: book
+        )
+
+        service.load(book)
+        await PlaybackTestSupport.waitUntil { self.service.totalDuration > 0 }
+
+        XCTAssertEqual(service.totalDuration, 30, accuracy: 1, "precondition: book-long.m4b must actually be ~30s, not clamp-indistinguishable from a short fixture")
+        XCTAssertEqual(service.currentTime, 12.5, accuracy: 0.2, "must restore the stored mid-file offset, not clamp it down to something near 0 or the duration")
     }
 
     func test_DW_5_3_out_of_range_stored_part_index_clamps_to_the_last_part() async throws {

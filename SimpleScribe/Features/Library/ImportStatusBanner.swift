@@ -5,10 +5,18 @@ import SwiftUI
 /// an indeterminate progress row while importing (visibility of system status, Nielsen
 /// #1), then a dismissible summary naming every failure and its reason (never swallowed,
 /// Nielsen #9: help users recognize/diagnose errors in plain language).
+///
+/// A success-only report ("Imported N books", no failures) auto-dismisses itself after
+/// `autoDismissDelay` -- it used to linger indefinitely until manually closed, stale
+/// across navigation. A report with any failure never auto-dismisses (`ImportReport.
+/// isSuccessOnly`): the user must be able to read why a file failed, on their own time.
 struct ImportStatusBanner: View {
     let isImporting: Bool
     let report: ImportReport?
     var onDismiss: () -> Void = {}
+    /// Injectable (like `PositionAutosaver`'s `debounce`) so a test can use a
+    /// millisecond-scale delay instead of waiting out the real 4 seconds.
+    var autoDismissDelay: Duration = .seconds(4)
 
     var body: some View {
         Group {
@@ -48,5 +56,15 @@ struct ImportStatusBanner: View {
             }
         }
         .accessibilityIdentifier("ImportStatusBanner")
+        .task(id: report?.id) {
+            // Re-keyed by `report?.id` on every new report (and cancelled -- `Task.sleep`
+            // throws `CancellationError`, caught by `try?` -- the moment the report
+            // changes or is dismissed), so an old timer can never fire against a newer
+            // report or a manually-dismissed one.
+            guard let report, report.isSuccessOnly else { return }
+            try? await Task.sleep(for: autoDismissDelay)
+            guard !Task.isCancelled else { return }
+            onDismiss()
+        }
     }
 }

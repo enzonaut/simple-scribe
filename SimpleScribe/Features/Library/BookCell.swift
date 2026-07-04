@@ -46,10 +46,18 @@ struct BookCell: View {
                 Label("Delete Book", systemImage: "trash")
             }
         }
-        .confirmationDialog(
+        // `.alert`, not `.confirmationDialog`: triggered from a `.contextMenu` action,
+        // a `.confirmationDialog` here was found, live, to render as a popover anchored
+        // to the cell (a tailed callout bubble) rather than the usual bottom action
+        // sheet -- and iOS auto-omits the Cancel button from a popover-presented
+        // confirmation dialog (tap-outside already dismisses it, so the system elides
+        // the redundant button), even though the source explicitly adds one. That left
+        // a destructive-only popover with no visible non-destructive way out short of
+        // tapping outside it. `.alert` always renders as a centered, non-anchored
+        // modal regardless of what presented it, so both buttons stay visible.
+        .alert(
             "Delete \u{201C}\(book.title)\u{201D}?",
-            isPresented: $showingDeleteConfirmation,
-            titleVisibility: .visible
+            isPresented: $showingDeleteConfirmation
         ) {
             Button("Delete", role: .destructive) {
                 viewModel.deleteBook(book)

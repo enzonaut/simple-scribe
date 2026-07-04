@@ -11,6 +11,17 @@ import SwiftData
 struct ImportReport {
     let imported: [Book]
     let failures: [(URL, ImportError)]
+    /// Distinguishes one report instance from the next (e.g. for `.task(id:)` in
+    /// `ImportStatusBanner`), independent of `imported`/`failures` content -- two
+    /// otherwise-identical imports (down to importing the exact same already-imported
+    /// file twice) still get distinct reports so a repeated "Imported 1 book" restarts
+    /// its own auto-dismiss timer instead of piggybacking on the (already-fired) old one.
+    let id = UUID()
+
+    /// A report is safe to auto-dismiss only when nothing failed: a failure reason must
+    /// stay on screen until the user reads and dismisses it, never disappear on its own
+    /// (DW-3.5 discipline -- failures are never swallowed).
+    var isSuccessOnly: Bool { failures.isEmpty }
 }
 
 /// The import barricade: validates, copies into the app container, extracts metadata,
