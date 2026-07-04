@@ -36,6 +36,36 @@ struct LibraryView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        // Attached here, above the split view, not inside `BookGridView`: `.fullScreenCover`
+        // always presents modally over the *entire window* no matter where in the view
+        // hierarchy it's attached, so this single modifier covers the sidebar/grid split
+        // in every column-visibility state -- iPad in both orientations, iPhone landscape
+        // included (FS-1). `item:` hands the unwrapped `Book` straight to the closure
+        // instead of a forced-unwrap; `viewModel.openedBook` (nil = library showing) is the
+        // router `BookCell.openBook(_:)` sets and the reader's own Done button clears.
+        .fullScreenCover(item: openedBookBinding) { book in
+            NavigationStack {
+                BookDestination.view(for: book, store: viewModel.store, playback: viewModel.playback)
+                    .toolbar {
+                        // Every reader/player screen assumes a NavigationStack ancestor for
+                        // its own toolbar (EPUB font controls, etc.) -- this modifier merges
+                        // with each screen's own `.toolbar` rather than replacing it.
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Done") { viewModel.closeBook() }
+                                .accessibilityIdentifier("CloseReaderButton")
+                        }
+                    }
+            }
+        }
+    }
+
+    private var openedBookBinding: Binding<Book?> {
+        Binding(
+            get: { viewModel.openedBook },
+            set: { newValue in
+                if let newValue { viewModel.openBook(newValue) } else { viewModel.closeBook() }
+            }
+        )
     }
 }
 

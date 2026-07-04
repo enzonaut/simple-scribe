@@ -181,6 +181,47 @@ final class LibraryViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.allBooks.first { $0.id == book.id }?.collections, [])
     }
 
+    // MARK: - Reader/player router (FS-1/FS-2: fullscreen presentation, no sidebar)
+
+    func test_FS_2_openBook_sets_openedBook_to_the_given_book() {
+        let book = insertBook("Dune")
+        viewModel.refresh()
+
+        XCTAssertNil(viewModel.openedBook, "precondition: library shows with no book open")
+        viewModel.openBook(book)
+        XCTAssertEqual(viewModel.openedBook?.id, book.id)
+    }
+
+    func test_FS_2_closeBook_clears_openedBook() {
+        let book = insertBook("Dune")
+        viewModel.refresh()
+        viewModel.openBook(book)
+
+        viewModel.closeBook()
+
+        XCTAssertNil(viewModel.openedBook)
+    }
+
+    func test_FS_2_opening_and_closing_a_book_leaves_filterState_and_filteredBooks_untouched() throws {
+        let fiction = try viewModel.store.createCollection(name: "Fiction")
+        let dune = insertBook("Dune", in: [fiction])
+        insertBook("Neuromancer")
+        viewModel.refresh()
+
+        var state = LibraryFilterState()
+        state.cycle(fiction.id) // -> include
+        state.search = "dun"
+        viewModel.filterState = state
+        let expectedFiltered = viewModel.filteredBooks.map(\.title)
+
+        viewModel.openBook(dune)
+        viewModel.closeBook()
+
+        XCTAssertEqual(viewModel.filterState.state(for: fiction.id), .include, "the active collection filter must survive an open/close round trip")
+        XCTAssertEqual(viewModel.filterState.search, "dun", "typed search text must survive an open/close round trip")
+        XCTAssertEqual(viewModel.filteredBooks.map(\.title), expectedFiltered, "the filtered book list itself must be unaffected by opening/closing a reader")
+    }
+
     // MARK: - deleteBook delegates to BookDeleter
 
     func test_deleteBook_removes_the_record_and_the_on_disk_container_file_via_BookDeleter() async throws {

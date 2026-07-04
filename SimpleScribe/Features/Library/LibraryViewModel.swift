@@ -36,6 +36,14 @@ final class LibraryViewModel {
     /// failures).
     var errorMessage: String?
 
+    /// The book currently filling the screen in `LibraryView`'s `.fullScreenCover`, or
+    /// `nil` when the library itself is showing. This is the router for the reader/player
+    /// presentation: a book's reader/player must never share the screen with the
+    /// collections sidebar (user requirement), so presentation is driven by this single
+    /// piece of state rather than push-navigation inside the split view's detail column
+    /// (which is what let the sidebar stay visible alongside an open book previously).
+    private(set) var openedBook: Book?
+
     var isImporting: Bool { importCoordinator.isImporting }
     var lastImportReport: ImportReport? { importCoordinator.lastReport }
 
@@ -140,6 +148,22 @@ final class LibraryViewModel {
         } catch {
             errorMessage = "Couldn't delete \"\(book.title)\": \(error.localizedDescription)"
         }
+    }
+
+    // MARK: - Reader/player presentation (fullscreen, no sidebar)
+
+    /// Opens `book`'s reader/player fullscreen. Called from `BookCell` in place of the
+    /// former `NavigationLink(value: book)` push.
+    func openBook(_ book: Book) {
+        openedBook = book
+    }
+
+    /// Dismisses the fullscreen reader/player and returns to the library exactly as it
+    /// was -- `filterState`/`allBooks`/`filteredBooks` are untouched by this call, so
+    /// active filters, search text, and the grid's own scroll position (held by SwiftUI,
+    /// not this view model) survive the round trip unchanged.
+    func closeBook() {
+        openedBook = nil
     }
 
     // MARK: - Error messages

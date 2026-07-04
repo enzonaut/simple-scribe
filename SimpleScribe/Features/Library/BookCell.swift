@@ -13,7 +13,9 @@ struct BookCell: View {
     @State private var showingCollectionSheet = false
 
     var body: some View {
-        NavigationLink(value: book) {
+        Button {
+            viewModel.openBook(book)
+        } label: {
             VStack(alignment: .leading, spacing: 6) {
                 BookCoverView(book: book)
                 Text(book.title)

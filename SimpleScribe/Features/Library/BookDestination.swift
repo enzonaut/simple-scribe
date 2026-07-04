@@ -16,8 +16,12 @@ enum BookDestinationKind: Equatable {
 /// to persist position -- see `LibraryStore.updatePosition`); Phase 5 swaps `.audiobook`
 /// for the real player (it additionally needs `playback`, the app's single shared
 /// `PlaybackService` -- see that type's doc comment for why it's one instance, not one per
-/// screen). Call sites (`NavigationLink(value: book)` + `.navigationDestination(for:
-/// Book.self)` in `BookGridView`) never change.
+/// screen). This mapping is what stays fixed; the presentation *mechanism* around it has
+/// changed over time -- originally `NavigationLink(value: book)` + `.navigationDestination(
+/// for: Book.self)` inside `BookGridView`'s own `NavigationStack`, now `LibraryView`'s
+/// `.fullScreenCover(item:)` (so an open book never shares the screen with the collections
+/// sidebar) wrapping this same call in its own `NavigationStack`. Either way, callers only
+/// ever need `view(for:store:playback:)` -- the routing logic itself never changes.
 enum BookDestination {
     static func kind(for book: Book) -> BookDestinationKind {
         switch book.format {
