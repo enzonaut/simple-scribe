@@ -329,3 +329,9 @@ Summary: PlaybackService (single AVFoundation owner: AVQueuePlayer multi-part, A
 - [x] docs/code-standards.md regenerated from the real codebase
 - [x] Full suites green: SimpleScribeCore 40/40, app 137/137; clean build zero code warnings (iPhone + iPad destinations)
 Commit: e28bdd0
+
+### E2E verification + fixes (post-plan, user task)
+- [x] All 8 user journeys driven live on iPhone 17 Pro simulator: first-run, 3-format import, collections + include/exclude (exclusion wins), search composition, PDF relaunch-resume (page 3 of 5 exact), EPUB font-size persistence, audio resume/per-book speed/background playback (19s scratch m4b played to completion while backgrounded), confirmed deletion. Evidence: build/e2e-shots/ (gitignored).
+- [x] All actionable findings fixed and committed (a2232b8): PDF cover aspect bug (extractor now bakes 2:3 canvas), grid bottom content margins, auto-dismissing success banner, alert-based delete confirmations (popover-adapted confirmationDialog drops Cancel), end-of-track play-state reset, real AX identifiers, multipage.pdf + book-long.m4b fixtures with resume tests.
+- Known residual (documented in BookCoverView.swift): occasional unclipped paint with 2+ real covers on screen, traced to a CATransformLayer warning; appears to be an iOS 26.5 SDK bug -- revisit on SDK update.
+- Suites after fixes: SimpleScribeCore 40/40, app 150/150.
