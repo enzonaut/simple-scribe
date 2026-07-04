@@ -1,10 +1,11 @@
 import SimpleScribeCore
 import SwiftUI
 
-/// The sidebar: "All Books" plus every collection as a tri-state filter row (tap cycles
-/// none -> include -> exclude -> none, DW-3.3), with create/rename/delete (DW-3.2). Shown
-/// permanently alongside the grid on iPad, reachable via a toolbar toggle on iPhone
-/// (`LibraryView`'s `preferredCompactColumn`).
+/// The sidebar: "All Books" plus every collection as a filter row (tap toggles include
+/// on/off, CF-1; long-press/context menu reaches the separate "Hide these books"/"Show
+/// again" exclude action, CF-2), with create/rename/delete (DW-3.2). Shown permanently
+/// alongside the grid on iPad, reachable via a toolbar toggle on iPhone (`LibraryView`'s
+/// `preferredCompactColumn`).
 ///
 /// Reused by both tabs (PB-3): the collections *list* (`viewModel.collections`) is shared
 /// data either way, but which chip states light up is `filterState` -- that tab's own
@@ -65,6 +66,7 @@ struct CollectionSidebarView: View {
                     } label: {
                         Label(tab.title, systemImage: tab.systemImage)
                     }
+                    .accessibilityIdentifier("ReturnToGridButton")
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -112,7 +114,9 @@ struct CollectionSidebarView: View {
     private func collectionRow(_ collection: BookCollection) -> some View {
         let state = filterState.state(for: collection.id)
         return Button {
-            filterState.cycle(collection.id)
+            // CF-1/CF-2: a plain tap only ever toggles include on/off, or clears an
+            // existing exclusion -- it never produces the excluded state itself.
+            filterState.toggleInclude(collection.id)
         } label: {
             HStack {
                 Text(collection.name)
@@ -121,12 +125,26 @@ struct CollectionSidebarView: View {
             }
         }
         .foregroundStyle(.primary)
+        .accessibilityIdentifier("CollectionRow_\(collection.name)")
         .contextMenu {
             Button {
                 renameText = collection.name
                 renamingCollection = collection
             } label: {
                 Label("Rename\u{2026}", systemImage: "pencil")
+            }
+            // CF-2: exclusion's only entry point -- explicit and discoverable here, never
+            // reachable from a plain tap. Label flips to "Show Again" once excluded, and
+            // selecting it then clears the exclusion (same one-tap-back-to-neutral CF-2
+            // guarantees as tapping the row itself).
+            Button {
+                filterState.toggleExclude(collection.id)
+            } label: {
+                if state == .exclude {
+                    Label("Show Again", systemImage: "eye")
+                } else {
+                    Label("Hide These Books", systemImage: "eye.slash")
+                }
             }
             Button(role: .destructive) {
                 deletingCollection = collection

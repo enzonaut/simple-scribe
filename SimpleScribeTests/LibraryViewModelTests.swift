@@ -54,7 +54,7 @@ final class LibraryViewModelTests: XCTestCase {
         XCTAssertEqual(Set(viewModel.filteredBooks(for: .books).map(\.title)), ["A", "B"], "no active filter shows everything (both are epub, so both are in the Books tab scope)")
 
         var state = LibraryFilterState()
-        state.cycle(fiction.id) // -> include
+        state.toggleInclude(fiction.id) // -> include
         viewModel.booksFilterState = state
 
         XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), ["A"], "filteredBooks must reflect LibraryStore's include semantics for the new filter")
@@ -67,8 +67,7 @@ final class LibraryViewModelTests: XCTestCase {
         viewModel.refresh()
 
         var state = LibraryFilterState()
-        state.cycle(dnf.id) // -> include
-        state.cycle(dnf.id) // -> exclude
+        state.toggleExclude(dnf.id) // -> exclude, via the context-menu action
         viewModel.booksFilterState = state
 
         XCTAssertEqual(viewModel.filteredBooks(for: .books).map(\.title), ["B"])
@@ -84,7 +83,7 @@ final class LibraryViewModelTests: XCTestCase {
         viewModel.refresh()
 
         var state = LibraryFilterState()
-        state.cycle(fiction.id) // -> include
+        state.toggleInclude(fiction.id) // -> include
         state.search = "dune"
         viewModel.booksFilterState = state
 
@@ -212,7 +211,7 @@ final class LibraryViewModelTests: XCTestCase {
         viewModel.createCollection(name: "Fiction")
         let collection = try XCTUnwrap(viewModel.collections.first)
         var state = LibraryFilterState()
-        state.cycle(collection.id) // -> include
+        state.toggleInclude(collection.id) // -> include
         viewModel.booksFilterState = state
         XCTAssertEqual(viewModel.booksFilterState.state(for: collection.id), .include)
 
@@ -226,10 +225,10 @@ final class LibraryViewModelTests: XCTestCase {
         viewModel.createCollection(name: "Fiction")
         let collection = try XCTUnwrap(viewModel.collections.first)
         var books = LibraryFilterState()
-        books.cycle(collection.id) // -> include
+        books.toggleInclude(collection.id) // -> include
         viewModel.booksFilterState = books
         var audio = LibraryFilterState()
-        audio.cycle(collection.id) // -> include
+        audio.toggleInclude(collection.id) // -> include
         viewModel.audioFilterState = audio
 
         viewModel.deleteCollection(collection)
@@ -280,7 +279,7 @@ final class LibraryViewModelTests: XCTestCase {
         viewModel.refresh()
 
         var state = LibraryFilterState()
-        state.cycle(fiction.id) // -> include
+        state.toggleInclude(fiction.id) // -> include
         state.search = "dun"
         viewModel.booksFilterState = state
         let expectedFiltered = viewModel.filteredBooks(for: .books).map(\.title)

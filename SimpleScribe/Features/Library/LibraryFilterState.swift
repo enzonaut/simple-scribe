@@ -1,42 +1,51 @@
 import Foundation
 import SimpleScribeCore
 
-/// A single collection chip's tri-state membership in the active filter. Cycling order
-/// is `.none -> .include -> .exclude -> .none`, so one tap always advances to the next
-/// state and a full lap returns to neutral -- no separate "clear" gesture needed per chip.
+/// A single collection's membership in the active filter: `.none` (not filtered),
+/// `.include` (only show books in this collection), or `.exclude` (hide books in this
+/// collection). There is no ordering/cycling between these cases -- `LibraryFilterState`'s
+/// `toggleInclude`/`toggleExclude` below decide which one a gesture lands on, and each
+/// only ever transitions to/from `.none` directly, never through the other case. That is
+/// the whole point of the interaction rework: a plain tap must never pass through
+/// `.exclude` on its way to clearing (CF-1).
 enum CollectionFilterState: Equatable {
     case none
     case include
     case exclude
-
-    func next() -> CollectionFilterState {
-        switch self {
-        case .none: return .include
-        case .include: return .exclude
-        case .exclude: return .none
-        }
-    }
 }
 
 /// Pure, SwiftUI/SwiftData-free filter state for the library UI. Kept separate from
 /// `LibraryFilter` (the Core query value type) because this is a *UI* concern -- which
-/// collections are tri-state toggled and what's typed into the search field -- that folds
-/// down into a `LibraryFilter` on demand. Being a plain `Equatable` struct makes the
-/// cycling/composition/clear logic (DW-3.3, DW-3.4) directly unit-testable with no view
-/// or persistence machinery involved.
+/// collections are toggled and what's typed into the search field -- that folds down into
+/// a `LibraryFilter` on demand. Being a plain `Equatable` struct makes the
+/// toggle/composition/clear logic (CF-1..CF-4, DW-3.3, DW-3.4) directly unit-testable with
+/// no view or persistence machinery involved.
 struct LibraryFilterState: Equatable {
     private(set) var perCollection: [BookCollection.ID: CollectionFilterState] = [:]
     var search: String = ""
 
-    /// Advances one collection's chip to its next tri-state value. Returning to `.none`
-    /// removes the entry entirely, keeping `perCollection` minimal (only non-neutral
-    /// collections are ever present).
-    mutating func cycle(_ id: BookCollection.ID) {
-        let next = state(for: id).next()
-        if next == .none {
+    /// The one gesture a plain tap (sidebar row, active-filter chip) ever calls (CF-1):
+    /// neutral -> include, included -> neutral. Tapping an *excluded* collection also
+    /// clears it straight back to neutral (CF-2) -- exclusion is never a stop on the way
+    /// to somewhere else via a bare tap, only `toggleExclude` below can reach it.
+    mutating func toggleInclude(_ id: BookCollection.ID) {
+        switch state(for: id) {
+        case .none:
+            perCollection[id] = .include
+        case .include, .exclude:
             perCollection.removeValue(forKey: id)
-        } else {
-            perCollection[id] = next
+        }
+    }
+
+    /// The explicit secondary action (CF-2), reachable only from a long-press/context
+    /// menu ("Hide these books" / "Show again") -- never from a plain tap. Excluded ->
+    /// neutral (show again); anything else -> excluded, overriding an active include.
+    mutating func toggleExclude(_ id: BookCollection.ID) {
+        switch state(for: id) {
+        case .exclude:
+            perCollection.removeValue(forKey: id)
+        case .none, .include:
+            perCollection[id] = .exclude
         }
     }
 
