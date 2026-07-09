@@ -1,0 +1,145 @@
+name: SimpleScribe
+
+options:
+  bundleIdPrefix: com.simplescribe
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  # Domain core — local Swift package. Physically enforces the dependency rule:
+  # it links only Foundation + SwiftData, so it cannot import a rendering engine.
+  SimpleScribeCore:
+    path: SimpleScribeCore
+  # EPUB rendering engine (Phase 1 de-risk spike + Phase 4). Lives ONLY in the app target.
+  Readium:
+    url: https://github.com/readium/swift-toolkit
+    exactVersion: "3.10.0"
+
+targets:
+  SimpleScribe:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: SimpleScribe
+        excludes:
+          - "**/*.sh"
+    dependencies:
+      - package: SimpleScribeCore
+        product: SimpleScribeCore
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
+    info:
+      path: SimpleScribe/Info.plist
+      properties:
+        CFBundleDisplayName: SimpleScribe
+        # Imports copy the file into the container (Books/<hash>/); we never edit in place.
+        LSSupportsOpeningDocumentsInPlace: false
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        # Phase 5: lets audiobook playback continue after the app backgrounds and keeps
+        # the process alive to run PlaybackService's periodic position-save tick and
+        # respond to lock screen remote commands (DW-5.4).
+        UIBackgroundModes:
+          - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Phase 2: registers SimpleScribe as a "Copy to" destination in the Files/share
+        # sheet for every format the importer supports. LSSupportsOpeningDocumentsInPlace
+        # defaults to NO, so the system copies the file into our container's Inbox and
+        # calls onOpenURL with a local URL -- we copy it again into Books/ from there,
+        # same as any other importFiles(_:) call.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.simplescribe.m4b-audiobook
+            UTTypeDescription: Audiobook
+            UTTypeConformsTo:
+              - public.mpeg-4-audio
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - m4b
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PDF Document
+            LSItemContentTypes:
+              - com.adobe.pdf
+            LSHandlerRank: Alternate
+          - CFBundleTypeName: EPUB Book
+            LSItemContentTypes:
+              - org.idpf.epub-container
+            LSHandlerRank: Alternate
+          - CFBundleTypeName: Audiobook
+            LSItemContentTypes:
+              - public.mp3
+              - com.apple.m4a-audio
+              - com.simplescribe.m4b-audiobook
+            LSHandlerRank: Alternate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simplescribe.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"   # universal iPhone + iPad
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+
+  # Phase 2: unit test bundle for import logic. PDFKit/Readium/AVFoundation-backed code
+  # can only be exercised under XCTest here (the app target links them; the core SPM
+  # package deliberately doesn't -- DW-1.4), so this is the only place these tests can run.
+  SimpleScribeTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources:
+      - path: SimpleScribeTests
+        excludes:
+          - "Fixtures/*.sh"
+          - "Fixtures/*.py"
+          - "Fixtures/stamp-metadata.swift"
+          - "Fixtures/folder-book/**"
+          - "Fixtures/folder-book-no-tags/**"
+      # Folder references (not groups) so the mp3s stay in real subdirectories inside the
+      # test bundle -- the folder-of-mp3s import path needs an actual directory URL.
+      - path: SimpleScribeTests/Fixtures/folder-book
+        type: folder
+      - path: SimpleScribeTests/Fixtures/folder-book-no-tags
+        type: folder
+    dependencies:
+      - target: SimpleScribe
+      - package: SimpleScribeCore
+        product: SimpleScribeCore
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.simplescribe.app.tests
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/SimpleScribe.app/SimpleScribe"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  SimpleScribe:
+    build:
+      targets:
+        SimpleScribe: all
+        SimpleScribeTests: [test]
+    test:
+      targets:
+        - SimpleScribeTests
+    run:
+      config: Debug
